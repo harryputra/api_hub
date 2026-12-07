@@ -21,7 +21,6 @@
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",
-    "ioredis": "6.1.1",
     "jose": "6.3.0",
     "nestjs-pino": "5.3.2",
     "pino-http": "11.0.0",
