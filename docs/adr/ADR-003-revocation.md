@@ -45,7 +45,8 @@ Diusulkan **opsi F**. PostgreSQL tetap sumber kebenaran; Redis hanya salinan yan
 
 ### 2. Dua jalur penulisan
 
-1. **Jalur cepat.** Setelah transaksi commit, Management API mengompilasi dan menulis snapshot, lalu menerbitkan pesan invalidasi `{client_id, generation}` ke kanal `apihub:policy:v1:invalidate`. Kegagalan jalur ini tidak membatalkan transaksi.
+1. **Jalur cepat.** Setelah transaksi commit, Management API mengompilasi dan menulis snapshot, lalu menerbitkan pesan invalidasi ke kanal `apihub:policy:v1:invalidate`. Kegagalan jalur ini tidak membatalkan transaksi.
+   Pesan berisi `client_id` polos, diterbitkan skrip Lua penulis snapshot di langkah yang sama. Penerima selalu membaca ulang snapshot dari Redis, jadi `generation` tidak ikut dikirim: nilai yang sah selalu yang tersimpan, dan resolver tidak pernah menurunkan generation. Pesan `*` berarti buang seluruh cache L1; Data Service memakainya sendiri setelah tersambung ulang ke Redis. (Disesuaikan dengan implementasi R0; rancangan awal menulis `{client_id, generation}`.)
 2. **Jalur terjamin.** Transaksi yang sama menulis event outbox. Worker memprosesnya, mengompilasi ulang dari kondisi terkini, menulis snapshot, dan menerbitkan invalidasi. Event diproses *at-least-once*; penulisan ulang aman karena idempoten.
 
 Kedua jalur memakai skrip Lua yang sama: snapshot ditulis hanya bila `generation` baru lebih besar atau sama dengan yang tersimpan. Generation yang sama berarti isi yang sama, sehingga penulisan ulang tidak mengubah apa pun.

@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Versi** | 0.9 (draf; menjadi 1.0 setelah tinjauan teknis Gate 0) |
+| **Versi** | 0.9.2 (draf; menjadi 1.0 setelah tinjauan teknis Gate 0) |
 | **Tanggal** | 8 Desember 2026 |
 | **Status** | Draf untuk tinjauan teknis |
 | **Penyusun** | Tim teknis POLMAN API HUB |
@@ -15,6 +15,7 @@
 
 | Versi | Tanggal | Perubahan |
 | --- | --- | --- |
+| 0.9.2 | 8 Des 2026 | Penyesuaian dari implementasi control plane R0: `step_type` `bootstrap` (§6), pemisahan tugas pada *resume* (§8.2), body >64 KB dijawab 400 `INVALID_BODY` (§8.3), pesan invalidasi berisi `client_id` polos (ADR-003), cakupan health dan event outbox tak dikenal (§15.3). |
 | 0.9.1 | 8 Des 2026 | Penyesuaian dari implementasi R0: kode `CLIENT_DISABLED` (§7.3), urutan API-01 mengikuti kunci urut sumber, kursor AES-256-GCM terikat client (ADR-007, §7.3, §15.3), tumpukan ESM + Vitest + oxlint + pnpm 10 (§15.3), prom-client sementara (§15.3). |
 | 0.9 | 8 Des 2026 | SDD pertama yang berdiri sendiri. Menggantikan bagian teknis PRD & SDD v1.0 (§9–§14) dan menerapkan temuan EV-K1–K3, EV-T1–T6, EV-S1–S3, serta EV-R3–R5. Rancangan rinci untuk R0–R1; R2–R3 garis besar. |
 
@@ -967,7 +968,7 @@ erDiagram
         uuid id PK
         uuid request_id FK
         smallint review_round
-        varchar_16 step_type "completeness atau data_owner"
+        varchar_16 step_type "completeness, data_owner, atau bootstrap"
         uuid domain_id FK "kosong untuk completeness"
         varchar_24 decision "pending, approved, rejected, revision_requested, superseded"
         uuid decided_by FK
@@ -1417,7 +1418,7 @@ Kontrol keamanan dirancang sebagai bagian dari komponen, bukan lapisan tambahan.
 1. **Tolak secara default.** Endpoint tanpa deklarasi kebijakan otorisasi membuat aplikasi gagal start, sama seperti metadata endpoint data (§5.1).
 2. **Kepemilikan ditegakkan di lapisan data.** Repository aplikasi, permohonan, grant, credential, dan usage selalu menerima konteks pengguna dan memfilter berdasarkan keanggotaan. Objek milik aplikasi lain menghasilkan 404, bukan 403, agar keberadaannya tidak bocor.
 3. **Peran tidak pernah diterima dari client.** Peran dibaca dari `user_roles` dan `app_memberships`, bukan dari token atau body request.
-4. **Pemisahan tugas.** Pemohon dan anggota aplikasi pemohon tidak dapat memutus langkah approval permohonan itu, walaupun memegang peran `data_owner` atau `platform_admin`. Pengguna tidak dapat mengubah perannya sendiri.
+4. **Pemisahan tugas.** Pemohon dan anggota aplikasi pemohon tidak dapat memutus langkah approval permohonan itu, walaupun memegang peran `data_owner` atau `platform_admin`. Anggota aplikasi juga tidak dapat memulihkan (*resume*) grant aplikasinya sendiri; menangguhkan dan mencabut tetap boleh karena hanya mengurangi hak. Pengguna tidak dapat mengubah perannya sendiri.
 5. **Data Owner terikat domain.** Keputusan hanya pada langkah dengan `domain_id` yang sesuai `user_roles.scope_id` yang masih berlaku.
 
 **Matriks wewenang.** Notasi EV-R5: C buat, R baca, U ubah (termasuk *resume*), D nonaktifkan (suspend, revoke, disable), A putuskan. "Milik" berarti aplikasi tempat pengguna menjadi anggota.
@@ -1469,7 +1470,7 @@ Mekanisme penyimpanan final mengikuti ADR-005 (UT-05).
 
 | Kontrol | Rancangan |
 | --- | --- |
-| Validasi input | Skema `zod` per endpoint di `packages/contracts`. Parameter tak dikenal ditolak. Setiap string punya panjang maksimum yang sama dengan kolom basis data, misalnya `purpose` ≤2.000 karakter dan nama ≤160. Body Management API ≤64 KB; URL data plane ≤4 KB di gateway. |
+| Validasi input | Skema `zod` per endpoint di `packages/contracts`. Parameter tak dikenal ditolak. Setiap string punya panjang maksimum yang sama dengan kolom basis data, misalnya `purpose` ≤2.000 karakter dan nama ≤160. Body Management API ≤64 KB; body lebih besar dijawab 400 `INVALID_BODY` karena katalog galat belum punya kode 413. URL data plane ≤4 KB di gateway. |
 | Injeksi | Prisma dan SQL berparameter. Adapter membangun kueri sumber dari filter terstruktur, tidak dari string client. |
 | SSRF | Adapter hanya memanggil *base URL* dari konfigurasi yang di-review; tidak ada URL dari input pengguna. |
 | Header | Data plane: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, HSTS; tanpa CORS karena hanya server ke server. Portal: CSP ketat dengan nonce, `frame-ancestors 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` minimum, HSTS. |
@@ -2186,6 +2187,11 @@ Risiko teknis tertinggi adalah RT-01 dan RT-03 (skor 6). RT-01 mengancam NFR-01;
 | Kuota harian dihitung per hari kalender UTC | Konsisten dengan waktu UTC di API; reset kuota terjadi pukul 07.00 WIB |
 | Metrik R0 memakai `prom-client` 15.1.3 walau paket ditandai *deprecated* (penerus `@prometheus-io/client`) | Penerus masih 0.x; migrasi dijadwalkan sebelum R1 |
 | Nama container `apihub-<mode>-<layanan>` | Isolasi demo dan produksi |
+| Grant bootstrap R0 (API-30) membuat permohonan dengan satu langkah approval `step_type` = `bootstrap` | Jejak audit tetap utuh walau alur permohonan portal baru hadir di R1 |
+| Health Management API memeriksa PostgreSQL; health Worker memeriksa PostgreSQL dan Redis | Management API tetap melayani walau Redis putus karena outbox menjamin penerbitan ulang snapshot; Worker tidak berguna tanpa Redis |
+| Event outbox bertipe tak dikenal langsung berstatus `dead` tanpa retry | Retry tidak akan berhasil; event tetap tersimpan untuk diperiksa operator |
+| Ambang cakupan branch Management API hanya ditegakkan bila `TEST_DATABASE_ADMIN_URL` terisi | Sebagian besar jalur hanya teruji lewat uji integrasi; job CI integrasi menyediakan PostgreSQL dan Valkey |
+| Perlengkapan uji `@apihub/db/testing` ikut terbangun ke `dist` | Dipakai ulang uji Management API dan Worker; tidak diimpor kode produksi dan hanya berisi password server uji sekali pakai |
 
 ### 15.4 Referensi
 
