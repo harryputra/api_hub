@@ -3,5 +3,6 @@ coverage
 node_modules
 pnpm-lock.yaml
 **/generated/**
-docs/*.md
+docs/**/*.md
+CLAUDE.md
 *.docx

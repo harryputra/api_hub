@@ -47,10 +47,17 @@ for (const dir of workspaceDirs()) {
   const name = manifest.name;
   const isPackage = relative(root, dir).startsWith(`packages${sep}`);
   if (!DB_ALLOWED.has(name)) {
-    for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+    for (const field of [
+      'dependencies',
+      'devDependencies',
+      'peerDependencies',
+      'optionalDependencies',
+    ]) {
       for (const dependency of Object.keys(manifest[field] ?? {})) {
         if (isDbModule(dependency)) {
-          violations.push(`${name}: ${field} memuat ${dependency} (hanya Management API dan Worker).`);
+          violations.push(
+            `${name}: ${field} memuat ${dependency} (hanya Management API dan Worker).`,
+          );
         }
       }
     }
@@ -64,10 +71,17 @@ for (const dir of workspaceDirs()) {
         violations.push(`${location}: impor ${specifier} dilarang di ${name} (ADR-010).`);
       }
       if (isPackage && specifier.startsWith('.') && /(^|\/)apps\//.test(specifier)) {
-        violations.push(`${location}: pustaka bersama tidak boleh mengimpor kode apps/ (${specifier}).`);
+        violations.push(
+          `${location}: pustaka bersama tidak boleh mengimpor kode apps/ (${specifier}).`,
+        );
       }
-      if (specifier.startsWith('.') && specifier.split('/').filter((part) => part === '..').length >= 3) {
-        violations.push(`${location}: impor relatif lintas workspace (${specifier}); pakai nama paket.`);
+      if (
+        specifier.startsWith('.') &&
+        specifier.split('/').filter((part) => part === '..').length >= 3
+      ) {
+        violations.push(
+          `${location}: impor relatif lintas workspace (${specifier}); pakai nama paket.`,
+        );
       }
     }
   }
