@@ -4,17 +4,15 @@ import {
   MANAGEMENT_PREFIX,
   type BootstrapGrantResponse,
   type GrantAction,
+  type GrantActionResponse,
+  type GrantListResponse,
   type GrantSummary,
 } from '@apihub/contracts';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post } from '@nestjs/common';
 import { Authenticated, RequireRoles } from '../auth/access-policy.decorator.js';
 import { CurrentActor, type RequestActor } from '../auth/current-actor.decorator.js';
 import { parseBody, parseUuidParameter } from '../http/validation.js';
-import {
-  GrantsService,
-  type GrantActionResponse,
-  type GrantListResponse,
-} from './grants.service.js';
+import { GrantsService } from './grants.service.js';
 
 /**
  * API-30 (grant bootstrap R0) dan API-26 (daftar, detail, suspend, resume, revoke). Endpoint

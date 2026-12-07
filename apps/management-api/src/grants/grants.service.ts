@@ -4,6 +4,8 @@ import {
   type BootstrapGrantResponse,
   type GrantAction,
   type GrantActionRequest,
+  type GrantActionResponse,
+  type GrantListResponse,
   type GrantSummary,
 } from '@apihub/contracts';
 import {
@@ -21,16 +23,6 @@ import { actorContext, type RequestActor } from '../auth/current-actor.decorator
 import { PolicyPublisher } from '../policy/policy-publisher.js';
 import { PRISMA } from '../tokens.js';
 import { applicationGrantScope, canReadGrant, decideGrantAction } from './grant-authorization.js';
-
-/** Respons API-26 aksi grant; `policy_generation` `null` bila environment belum punya client. */
-export interface GrantActionResponse {
-  readonly grant: GrantSummary;
-  readonly policy_generation: number | null;
-}
-
-export interface GrantListResponse {
-  readonly data: readonly GrantSummary[];
-}
 
 const RESUME_SEPARATION_DETAIL =
   'Pemisahan tugas: grant aplikasi tempat Anda menjadi anggota tidak dapat Anda pulihkan sendiri.';

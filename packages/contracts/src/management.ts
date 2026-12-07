@@ -116,3 +116,14 @@ export interface BootstrapGrantResponse {
   readonly access_request_id: string;
   readonly policy_generation: number;
 }
+
+/** Respons API-26 suspend/resume/revoke; `policy_generation` `null` bila environment belum punya client. */
+export interface GrantActionResponse {
+  readonly grant: GrantSummary;
+  readonly policy_generation: number | null;
+}
+
+/** Respons API-26 daftar grant satu aplikasi. */
+export interface GrantListResponse {
+  readonly data: readonly GrantSummary[];
+}
