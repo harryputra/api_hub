@@ -1,0 +1,75 @@
+# Overlay CI (proyek apihub-ci): stack lengkap untuk suite E2E/NT di runner. Port diekspos di
+# 127.0.0.1 agar suite di host dapat memanggil gateway, Data Service, Management API, Valkey,
+# dan Toxiproxy secara langsung. Data Service membaca sumber lewat Toxiproxy (uji RS-03).
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:15433:5432'
+
+  valkey:
+    ports:
+      - '127.0.0.1:16380:6379'
+
+  keycloak:
+    environment:
+      KC_HOSTNAME_ADMIN: http://127.0.0.1:18381
+    ports:
+      - '127.0.0.1:18381:8080'
+
+  apisix:
+    environment:
+      # Suite E2E meminta banyak token berdekatan; batas per IP tetap ada tetapi longgar.
+      APISIX_TOKEN_RATE: '50'
+      APISIX_TOKEN_BURST: '200'
+      APISIX_DATA_RATE: '200'
+      APISIX_DATA_BURST: '400'
+    ports:
+      - '127.0.0.1:18380:9080'
+
+  data-service:
+    environment:
+      PUBLICATION_SOURCE_URL: http://toxiproxy:8666
+    ports:
+      - '127.0.0.1:18384:3000'
+    depends_on:
+      toxiproxy:
+        condition: service_healthy
+
+  management-api:
+    environment:
+      POLICY_DEFAULT_PER_MINUTE: '6000'
+      POLICY_DEFAULT_PER_DAY: '1000000'
+    ports:
+      - '127.0.0.1:18383:3000'
+
+  worker:
+    environment:
+      POLICY_DEFAULT_PER_MINUTE: '6000'
+      POLICY_DEFAULT_PER_DAY: '1000000'
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0
+    container_name: apihub-ci-toxiproxy
+    restart: unless-stopped
+    profiles: [mock]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    command: ['-host=0.0.0.0', '-config=/config/toxiproxy.json']
+    volumes:
+      - ../toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+    networks: [app]
+    depends_on:
+      mock-source:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', '/toxiproxy-cli', 'list']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    ports:
+      - '127.0.0.1:18386:8474'
+    mem_limit: 64m
+    cpus: 0.25

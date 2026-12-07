@@ -1,0 +1,88 @@
+# Alert R0 dari SDD §11.5. Tingkat: P1 segera, P2 hari kerja yang sama, P3 mingguan.
+# Konvensi metrik yang diandalkan rules ini (diekspor layanan, SDD §11.1):
+# - apihub_policy_meta_age_seconds hanya diekspor bila kunci apihub:policy:v1:meta ada
+#   (bila kunci hilang, gauge dihapus sehingga PolicyMetaMissing menyala).
+# - apihub_upstream_circuit_state: 0 = closed, 1 = half-open, 2 = open (pengodean Data Service).
+groups:
+  - name: apihub-r0
+    rules:
+      - alert: RedisDown
+        expr: redis_up{job="valkey"} == 0 or up{job="valkey"} == 0
+        for: 1m
+        labels:
+          severity: P1
+        annotations:
+          summary: Valkey tidak terjangkau selama 1 menit
+          description: Data Service melayani dari L1 paling lama 30 detik lalu 503 POLICY_UNAVAILABLE (SDD §9.5). Runbook RB-01.
+
+      - alert: PolicyMetaStale
+        expr: max(apihub_policy_meta_age_seconds) > 600
+        for: 1m
+        labels:
+          severity: P1
+        annotations:
+          summary: Heartbeat kebijakan lebih tua dari 10 menit
+          description: Snapshot kebijakan menuju basi (batas 15 menit, ADR-003). Runbook RB-02.
+
+      - alert: PolicyMetaStale
+        expr: max(apihub_policy_meta_age_seconds) > 300 and max(apihub_policy_meta_age_seconds) <= 600
+        for: 1m
+        labels:
+          severity: P2
+        annotations:
+          summary: Heartbeat kebijakan lebih tua dari 5 menit
+          description: Periksa Worker dan Management API sebagai penulis heartbeat. Runbook RB-02.
+
+      - alert: PolicyMetaMissing
+        expr: absent(apihub_policy_meta_age_seconds) and on() (sum(up{job="apihub-apps", service="data-service"}) > 0)
+        for: 2m
+        labels:
+          severity: P1
+        annotations:
+          summary: Kunci apihub:policy:v1:meta tidak ada
+          description: Data Service menjawab 503 sampai sinkron penuh selesai (SDD §9.5). Runbook RB-01.
+
+      - alert: OutboxStale
+        expr: max(apihub_outbox_oldest_pending_seconds) > 300
+        for: 1m
+        labels:
+          severity: P1
+        annotations:
+          summary: Event outbox tertua belum terbit lebih dari 5 menit
+          description: Jalur terjamin pencabutan tertahan. Periksa Worker.
+
+      - alert: OutboxStale
+        expr: max(apihub_outbox_oldest_pending_seconds) > 60 and max(apihub_outbox_oldest_pending_seconds) <= 300
+        for: 1m
+        labels:
+          severity: P2
+        annotations:
+          summary: Event outbox tertua belum terbit lebih dari 60 detik
+          description: Periksa Worker dan koneksi PostgreSQL/Valkey.
+
+      - alert: UpstreamCircuitOpen
+        expr: max by (adapter) (apihub_upstream_circuit_state) == 2
+        for: 2m
+        labels:
+          severity: P2
+        annotations:
+          summary: Circuit adapter {{ $labels.adapter }} terbuka lebih dari 2 menit
+          description: Sistem sumber lambat atau mati; Data Service menjawab 503 UPSTREAM_UNAVAILABLE. Runbook RB-07.
+
+      - alert: ConstraintViolation
+        expr: sum(increase(apihub_constraint_violation_total[5m])) > 0
+        labels:
+          severity: P1
+          category: security
+        annotations:
+          summary: Pelanggaran batas baris atau field terdeteksi
+          description: apihub_constraint_violation_total harus selalu nol (ADR-013). Selidiki segera.
+
+      - alert: ServiceDown
+        expr: up{job=~"apihub-apps|apisix|keycloak"} == 0
+        for: 1m
+        labels:
+          severity: P1
+        annotations:
+          summary: Target {{ $labels.job }} {{ $labels.service }} tidak dapat di-scrape selama 1 menit
+          description: Layanan mati atau port metrik tidak terjangkau.

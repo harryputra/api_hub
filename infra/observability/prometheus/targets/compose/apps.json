@@ -1,0 +1,5 @@
+[
+  { "targets": ["data-service:9464"], "labels": { "service": "data-service" } },
+  { "targets": ["management-api:9464"], "labels": { "service": "management-api" } },
+  { "targets": ["worker:9464"], "labels": { "service": "worker" } }
+]

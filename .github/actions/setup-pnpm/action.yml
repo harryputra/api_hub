@@ -1,0 +1,29 @@
+name: Siapkan Node dan pnpm
+description: Node dari .node-version, pnpm lewat corepack (packageManager), cache store, pnpm install --frozen-lockfile.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7.2.0
+      with:
+        node-version-file: .node-version
+
+    - name: Aktifkan pnpm lewat corepack
+      id: pnpm
+      shell: bash
+      env:
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+      run: |
+        corepack enable pnpm
+        pnpm --version
+        echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v6.1.0
+      with:
+        path: ${{ steps.pnpm.outputs.store }}
+        key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          pnpm-store-${{ runner.os }}-
+
+    - name: pnpm install --frozen-lockfile
+      shell: bash
+      run: pnpm install --frozen-lockfile

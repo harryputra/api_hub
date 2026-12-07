@@ -1,0 +1,10 @@
+# Konfigurasi gitleaks CI: aturan bawaan + pengecualian nilai contoh "ganti-..." di .env*.example.
+# Hanya nilai yang diawali "ganti-" yang dikecualikan; rahasia sungguhan di berkas contoh tetap
+# terdeteksi.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Nilai contoh berkas .env*.example (wajib diganti saat deploy)"
+regexTarget = "secret"
+regexes = ['''^ganti-[a-z0-9-]+$''']

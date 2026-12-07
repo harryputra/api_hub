@@ -1,0 +1,8 @@
+[
+  {
+    "name": "mock-source",
+    "listen": "0.0.0.0:8666",
+    "upstream": "mock-source:3000",
+    "enabled": true
+  }
+]

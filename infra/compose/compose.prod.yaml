@@ -1,0 +1,18 @@
+# Overlay produksi (proyek apihub-prod): tanpa data contoh (SEED_DEMO selalu false dari runner),
+# realm varian prod (tanpa client e2e/demo). Port gateway untuk LB/reverse proxy; konsol Keycloak
+# dan Grafana hanya 127.0.0.1 untuk jaringan manajemen (SDD §10.3, §10.6).
+services:
+  keycloak:
+    environment:
+      KC_HOSTNAME_ADMIN: ${KEYCLOAK_ADMIN_URL:-http://127.0.0.1:18281}
+    ports:
+      - '127.0.0.1:18281:8080'
+    mem_limit: ${KEYCLOAK_MEM_LIMIT:-2g}
+
+  apisix:
+    ports:
+      - '${APIHUB_GATEWAY_BIND:-127.0.0.1}:18280:9080'
+
+  grafana:
+    ports:
+      - '127.0.0.1:18290:3000'
