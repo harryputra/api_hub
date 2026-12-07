@@ -42,6 +42,14 @@ describe('loadConfig', () => {
     }
   });
 
+  it('string kosong dari Compose dianggap tidak diisi', () => {
+    const optional = schema.extend({ PREVIOUS_KEY: z.string().min(32).optional() });
+    expect(loadConfig(optional, { PORT: '1', REDIS_PASSWORD: 'rahasia-panjang', PREVIOUS_KEY: '' }).PREVIOUS_KEY).toBe(
+      undefined,
+    );
+    expect(() => loadConfig(schema, { PORT: '1', REDIS_PASSWORD: '' })).toThrow(/REDIS_PASSWORD/);
+  });
+
   it('melaporkan berkas secret yang tidak ada', () => {
     expect(() =>
       loadConfig(schema, { PORT: '1', REDIS_PASSWORD_FILE: join(tmpdir(), 'tidak-ada-apihub') }),

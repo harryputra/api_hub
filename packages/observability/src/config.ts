@@ -26,7 +26,9 @@ export function loadConfig<T extends z.ZodObject>(schema: T, env: Environment = 
         throw new ConfigError(`Berkas secret untuk ${key} tidak dapat dibaca (${key}_FILE).`);
       }
     } else {
-      source[key] = env[key];
+      // Compose menulis `X: ${X:-}` sebagai string kosong; kosong berarti tidak diisi.
+      const value = env[key];
+      source[key] = value === '' ? undefined : value;
     }
   }
   const parsed = schema.safeParse(source);
