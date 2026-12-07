@@ -7,6 +7,7 @@ import {
 import { setAccessLogFields } from '@apihub/observability';
 import {
   evaluateAccess,
+  hasRequiredScopes,
   type AccessDenialCode,
   type AccessDenialReason,
   type ClientPolicy,
@@ -60,7 +61,8 @@ export function denialProblem(
 }
 
 /**
- * Rantai keputusan setiap endpoint data: token, kebijakan (ADR-003), keputusan akses, lalu kuota.
+ * Rantai keputusan setiap endpoint data: token, scope token, kebijakan (ADR-003), keputusan akses,
+ * lalu kuota. Scope token diperiksa sebelum kebijakan agar kode penolakan sama dengan gateway (RT-06).
  * Setiap penolakan memberi kode katalog ke client dan alasan internal ke log akses.
  */
 @Injectable()
@@ -90,6 +92,10 @@ export class DataAccessService {
     }
     const clientId = verification.token.azp;
     setAccessLogFields(res, { client_id: clientId });
+    if (!hasRequiredScopes(endpoint.requiredScopes, verification.token.scopes)) {
+      setAccessLogFields(res, { reason: 'token_scope_missing' });
+      throw denialProblem('INSUFFICIENT_SCOPE', 'token_scope_missing', endpoint);
+    }
 
     let lookup;
     try {

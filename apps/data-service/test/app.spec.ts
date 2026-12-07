@@ -199,6 +199,15 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
     expect(response.body.detail).toContain('publication.records.read');
   });
 
+  it('NT-02: scope token diperiksa sebelum kebijakan, seperti gateway', async () => {
+    const response = await get(
+      PATH,
+      await keys.sign({ azp: 'e2e-noscope-production', scope: 'profile' }),
+    );
+    expectProblem(response, 403, 'INSUFFICIENT_SCOPE');
+    expect(response.headers['www-authenticate']).toContain('insufficient_scope');
+  });
+
   it('NT-02: tanpa grant (tanpa snapshot) menjadi 403 NO_ACTIVE_GRANT', async () => {
     expectProblem(
       await get(PATH, await keys.sign({ azp: 'e2e-nogrant-production' })),

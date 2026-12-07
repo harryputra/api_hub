@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAccess, parseScopeClaim, type AccessRequest } from '../src/index.js';
+import {
+  evaluateAccess,
+  hasRequiredScopes,
+  parseScopeClaim,
+  type AccessRequest,
+} from '../src/index.js';
 import { grant, policy } from './fixtures.js';
 
 const endpoint = {
@@ -116,6 +121,15 @@ describe('evaluateAccess', () => {
     );
     expect(decision.allowed).toBe(true);
     if (decision.allowed) expect(decision.grant.grant_id).toBe(replacement.grant_id);
+  });
+});
+
+describe('hasRequiredScopes', () => {
+  it('butuh semua scope wajib endpoint, bukan salah satunya', () => {
+    const required = ['publication.records.read', 'publication.metrics.read'];
+    expect(hasRequiredScopes(required, new Set(required))).toBe(true);
+    expect(hasRequiredScopes(required, new Set(['publication.records.read']))).toBe(false);
+    expect(hasRequiredScopes([], new Set())).toBe(true);
   });
 });
 

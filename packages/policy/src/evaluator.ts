@@ -58,6 +58,17 @@ function inactiveReason(grant: GrantPolicy, now: number): AccessDenialReason {
 }
 
 /**
+ * Token memuat semua scope wajib endpoint. Data Service memeriksanya sebelum membaca kebijakan agar
+ * urutan penolakan sama dengan gateway (scope per rute), lalu sekali lagi di `evaluateAccess`.
+ */
+export function hasRequiredScopes(
+  requiredScopes: readonly string[],
+  tokenScopes: ReadonlySet<string>,
+): boolean {
+  return requiredScopes.every((scope) => tokenScopes.has(scope));
+}
+
+/**
  * Keputusan akses Data Service (SDD §5.1 modul `access`): status client, environment, scope token,
  * grant aktif dalam masa berlaku yang memuat scope endpoint, dan entitlement resource.
  * Fungsi murni: tidak membaca jam sistem maupun I/O.
@@ -71,7 +82,7 @@ export function evaluateAccess(request: AccessRequest): AccessDecision {
   if (policy.environment !== request.environment) {
     return deny('ENVIRONMENT_MISMATCH', 'environment_mismatch');
   }
-  if (!endpoint.requiredScopes.every((scope) => request.tokenScopes.has(scope))) {
+  if (!hasRequiredScopes(endpoint.requiredScopes, request.tokenScopes)) {
     return deny('INSUFFICIENT_SCOPE', 'token_scope_missing');
   }
 
