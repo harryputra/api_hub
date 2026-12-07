@@ -327,8 +327,12 @@ const PLAIN_KEY = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const ENV_ONLY = /^\$\{\{[A-Za-z_][A-Za-z0-9_]*(:=[^}]*)?\}\}$/;
 
 // Kutip tunggal bila aman, seperti Prettier (singleQuote): berkas hasil lolos `prettier --check`.
+// Karakter kontrol, kutip tunggal, dan backslash memakai kutip ganda JSON agar tetap valid YAML.
 function quoted(text) {
-  return /^[^'\\\u0000-\u001f]*$/.test(text) ? `'${text}'` : JSON.stringify(text);
+  const safe = [...text].every(
+    (char) => char !== "'" && char !== '\\' && char.charCodeAt(0) >= 0x20,
+  );
+  return safe ? `'${text}'` : JSON.stringify(text);
 }
 
 function key(name) {
