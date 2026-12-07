@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+  - tests/*
+
+# pnpm 10 tidak menjalankan install script dependensi kecuali yang terdaftar di sini
+# (pertahanan rantai pasok, SDD §8.4).
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - prisma
+  - esbuild
