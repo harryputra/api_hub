@@ -3,6 +3,8 @@ import { pino, type DestinationStream, type LevelWithSilent, type Logger } from 
 import type { Options } from 'pino-http';
 import { REQUEST_ID_HEADER, resolveRequestId } from './request-id.js';
 
+export type { Logger } from 'pino';
+
 /** Field log akses data plane (SDD §11.2). Tidak pernah memuat nilai parameter atau token. */
 export interface AccessLogFields {
   client_id?: string;
@@ -11,6 +13,8 @@ export interface AccessLogFields {
   code?: string;
   upstream_ms?: number;
   policy_generation?: number;
+  /** Alasan internal penolakan akses (misalnya `grant_suspended`); tidak pernah dikirim ke client. */
+  reason?: string;
 }
 
 export interface LoggerSettings {

@@ -90,3 +90,6 @@ export function startMetricsServer(registry: Registry, port: number, host: strin
     });
   });
 }
+
+// Layanan membuat metrik tambahan pada registry yang sama tanpa bergantung langsung pada prom-client.
+export { Counter, Gauge, Histogram } from 'prom-client';
