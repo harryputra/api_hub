@@ -92,6 +92,9 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
     expect(response.headers['ratelimit-remaining']).toBe('59');
     expect(response.headers['ratelimit-reset']).toMatch(/^\d+$/);
     expect(response.headers['x-powered-by']).toBeUndefined();
+    expect(response.headers['x-frame-options']).toBe('DENY');
+    expect(response.headers['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'");
+    expect(response.headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
     expect(response.body.request_id).toBe('req-e2e01-abcdef');
     expect(response.body.meta).toMatchObject({ page_size: 2, data_as_of: '2026-12-07T03:00:00Z' });
     expect(response.body.meta.next_cursor).toEqual(expect.any(String));
