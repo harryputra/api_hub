@@ -1,0 +1,10 @@
+# Skill tambahan untuk project ini (sumber: ~/.claude/skills-library).
+# Ubah daftar ini lalu jalankan: node ~/.claude/bin/skills-sync.js
+# Lihat semua pilihan:          node ~/.claude/bin/skills-sync.js --list
+# Skill global (ui-ux-design, security-owasp-checklist, code-review-checklist, graphify, gstack) selalu aktif.
+# Prinsip: pilih seperlunya — tiap skill menambah deskripsi ke setiap request.
+investigate      # debugging terstruktur
+review           # review diff sebelum merge
+cso              # audit keamanan otorisasi, token, secret
+diagram-as-code  # diagram Mermaid/D2 untuk SDD dan ADR
+health           # dashboard kualitas kode

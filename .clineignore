@@ -1,0 +1,25 @@
+# File yang tidak boleh dibaca Cline (model dilayani pihak ketiga + hemat konteks)
+.env
+.env.*
+!.env.example
+!.env.demo.example
+*.xlsx
+*.xls
+*.csv
+*.sql
+*.dump
+backups/
+backups-demo/
+data/
+node_modules/
+dist/
+build/
+coverage/
+.next/
+vendor/
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+composer.lock
+*.map
+*.min.js

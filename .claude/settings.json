@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/node_modules/**)",
+      "Read(**/dist/**)",
+      "Read(**/build/**)",
+      "Read(**/.next/**)",
+      "Read(**/coverage/**)",
+      "Read(**/vendor/**)",
+      "Read(**/package-lock.json)",
+      "Read(**/pnpm-lock.yaml)",
+      "Read(**/yarn.lock)",
+      "Read(**/composer.lock)",
+      "Read(**/*.min.js)",
+      "Read(**/*.map)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.demo)",
+      "Read(**/.env.production)"
+    ],
+    "allow": [
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(docker compose ps*)",
+      "Bash(docker compose logs*)",
+      "Bash(node ~/.claude/bin/skills-sync.js*)"
+    ]
+  }
+}
