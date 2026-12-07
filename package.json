@@ -17,7 +17,7 @@
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "test": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test",
     "test:cov": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test:cov",
-    "test:e2e": "pnpm --filter @apihub/e2e run test",
+    "test:e2e": "pnpm --filter @apihub/e2e run e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
