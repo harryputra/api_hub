@@ -91,7 +91,7 @@ export class AppModule {
         {
           provide: RecordGuard,
           useValue: new RecordGuard(dependencies.securityEvents, (resource, count) =>
-            metrics.guardDropped.inc({ resource }, count),
+            metrics.constraintViolations.inc({ resource }, count),
           ),
         },
         {
