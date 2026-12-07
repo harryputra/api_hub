@@ -64,7 +64,7 @@ paths:
                 $ref: '#/components/schemas/PublicationList'
               example:
                 data:
-                  - publication_id: pub_k3m9q2x7v4b8n1c5d6f0
+                  - publication_id: pub_k3m7q2x7v4b6n2c5d6fa
                     title: Optimasi Parameter Pemesinan CNC untuk Komponen Aluminium
                     publication_type: journal_article
                     publication_year: 2026
