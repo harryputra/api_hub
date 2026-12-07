@@ -15,6 +15,7 @@
 
 | Versi | Tanggal | Perubahan |
 | --- | --- | --- |
+| 0.9.1 | 8 Des 2026 | Penyesuaian dari implementasi R0: kode `CLIENT_DISABLED` (§7.3), urutan API-01 mengikuti kunci urut sumber, kursor AES-256-GCM terikat client (ADR-007, §7.3, §15.3), tumpukan ESM + Vitest + oxlint + pnpm 10 (§15.3), prom-client sementara (§15.3). |
 | 0.9 | 8 Des 2026 | SDD pertama yang berdiri sendiri. Menggantikan bagian teknis PRD & SDD v1.0 (§9–§14) dan menerapkan temuan EV-K1–K3, EV-T1–T6, EV-S1–S3, serta EV-R3–R5. Rancangan rinci untuk R0–R1; R2–R3 garis besar. |
 
 **Hubungan dengan dokumen lain.** PRD v1.0 tetap menjadi rujukan kebutuhan sampai PRD v1.1 terbit (Rencana §15, minggu ke-4). Jadwal, tim, dan biaya ada di Rencana Pengembangan. Keputusan yang perlu uraian panjang disimpan sebagai berkas di `docs/adr/`. Bila dokumen ini bertentangan dengan PRD v1.0 §9–§14, dokumen ini yang berlaku.
@@ -288,7 +289,7 @@ Operator batas yang didukung: `eq`, `in`, `gte`, `lte`. Atribut batas per resour
 | --- | --- | --- | --- |
 | ADR-005 | Sementara: secret di berkas environment server (izin 600) dan Docker secrets; secret OAuth client hanya di Keycloak. | Menyimpan secret client di PostgreSQL API HUB: ditolak (PRD §12.3). Vault/OpenBao: belum dipilih, menunggu keamanan institusi. | Produk vault ditetapkan bersama keamanan institusi (UT-05). |
 | ADR-006 | R1–R2 hanya server-to-server. Aplikasi yang menampilkan data milik pengguna login harus menunggu rancangan R3. | Client credentials untuk data milik pengguna: ditolak karena aplikasi memegang akses ke data semua orang (EV-T5). Authorization Code + PKCE dan *token exchange*: ditunda ke R3. | Ditegaskan di API Terms of Use. |
-| ADR-007 | Kursor opak untuk semua resource data plane pada R0–R1 (semua kandidat berpotensi >10.000 record). Offset hanya untuk daftar kecil di Management API. | Offset untuk semua resource: lambat pada data besar dan memudahkan ekstraksi (EV-S1). Ekspor penuh tanpa pagination: bertentangan dengan minimisasi data. | Kursor memuat versi format dan kunci urut terakhir; batas grant diterapkan ulang di setiap halaman. |
+| ADR-007 | Kursor opak untuk semua resource data plane pada R0–R1 (semua kandidat berpotensi >10.000 record). Offset hanya untuk daftar kecil di Management API. | Offset untuk semua resource: lambat pada data besar dan memudahkan ekstraksi (EV-S1). Ekspor penuh tanpa pagination: bertentangan dengan minimisasi data. | Kursor memuat versi format dan kunci urut terakhir, dienkripsi AES-256-GCM dengan kunci turunan HKDF dari `CURSOR_HMAC_KEY` dan diikat ke client serta operasi; batas grant diterapkan ulang di setiap halaman. |
 | ADR-008 | Identifier publik = awalan domain + HMAC-SHA256 kunci domain atas identifier alami, dipotong 20 karakter base32. NIP/NIDN hanya sebagai field berentitlement khusus. | Identifier alami sebagai kunci publik: mudah dikorelasikan lintas sistem (EV-S2). UUID acak per record: butuh tabel pemetaan yang harus disimpan dan direplikasi untuk setiap sumber. | Kunci HMAC tidak dapat dirotasi tanpa mengubah semua identifier; diperlakukan sebagai secret jangka panjang. |
 | ADR-009 | Docker Compose; produksi dua node per layanan stateless. Kubernetes dievaluasi setelah GA. | Kubernetes sejak awal: beban operasi tidak sepadan untuk tim lima orang (EV-T6). Satu node tanpa replika: tidak memenuhi NFR-01. | §10.1. |
 
@@ -1258,7 +1259,7 @@ Field dan klasifikasi di bawah adalah **draf data contract** yang harus disetuju
 | `cursor` | String | ≤512 karakter | Dari `meta.next_cursor` |
 | `page_size` | Bilangan bulat | 1–100, bawaan 20 | |
 
-Urutan hasil stabil berdasarkan `publication_id` menaik. Kursor berisi versi format dan kunci urut terakhir, disertai HMAC sehingga kursor yang diubah ditolak 400 `INVALID_CURSOR`. Batas grant diterapkan ulang di setiap halaman.
+Urutan hasil stabil berdasarkan kunci urut sistem sumber: pada mode langsung sumber tidak mengenal pseudonim yang dihitung Data Service, sehingga urutan `publication_id` tidak dapat dijamin. Kursor berisi versi format dan kunci urut terakhir, dienkripsi terautentikasi (AES-256-GCM) dan diikat ke client serta operasi, sehingga kursor yang diubah atau dipakai client lain ditolak 400 `INVALID_CURSOR` dan identifier alami sumber tidak terbaca konsumen (ADR-008). Batas grant diterapkan ulang di setiap halaman.
 
 **Field resource `publications`**
 
@@ -1322,6 +1323,7 @@ Hostname pada `type` mengikuti keputusan DNS `[TBD-04]` dan diatur lewat konfigu
 | 403 | `INSUFFICIENT_SCOPE` | Scope token tidak mencukupi | Ajukan akses lewat portal |
 | 403 | `NO_ACTIVE_GRANT`, `GRANT_INACTIVE` | Tidak ada grant, atau grant ditangguhkan, dicabut, kedaluwarsa | Hubungi App Owner atau ajukan perpanjangan |
 | 403 | `ENVIRONMENT_MISMATCH` | Client sandbox memanggil produksi, atau sebaliknya | Pakai credential environment yang benar |
+| 403 | `CLIENT_DISABLED` | Credential aplikasi dinonaktifkan, dicabut, atau masuk daftar tolak darurat | Hubungi App Owner atau admin platform |
 | 403 | `FIELD_NOT_ENTITLED` | `fields` meminta field di luar entitlement | Ubah `fields` atau ajukan perubahan grant |
 | 404 | `NOT_FOUND` | Record tidak ada atau di luar batas grant | – |
 | 429 | `RATE_LIMITED`, `QUOTA_EXCEEDED` | Batas per menit atau kuota harian terlampaui | Hormati `Retry-After`; backoff eksponensial |
@@ -2171,7 +2173,7 @@ Risiko teknis tertinggi adalah RT-01 dan RT-03 (skor 6). RT-01 mengancam NFR-01;
 | Path kebab-case jamak, field snake_case, scope `<domain>.<resource>.<aksi>` | Konsisten dengan PRD |
 | Header `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset` (bentuk draf IETF awal yang luas diimplementasikan) | Ditinjau ulang bila draf IETF terbit sebagai RFC dengan bentuk header berbeda |
 | Waktu UTC di penyimpanan dan API; WIB hanya di tampilan portal | Menghindari ambiguitas zona waktu |
-| Kursor base64url berisi versi format dan kunci urut, ditambah HMAC | Perubahan terdeteksi; format dapat berevolusi |
+| Kursor `base64url(iv ‖ ciphertext).base64url(tag)` AES-256-GCM berisi versi format dan kunci urut sumber; AAD = `client_id` dan operasi; kunci sebelumnya (`CURSOR_HMAC_KEY_PREVIOUS`) diterima selama rotasi | Perubahan terdeteksi; kunci urut sumber (mis. NIP pada Employee R1) tidak terbaca; kursor tidak dapat dipindah ke client lain |
 | Hostname terpisah untuk data plane dan portal | Isolasi cookie; kebijakan WAF berbeda |
 | Admin R0 memakai CLI dengan *Device Authorization Grant*; client `apihub-e2e` hanya di realm non-produksi | Jalur admin sungguhan untuk E2E-02 tanpa menunggu portal |
 | Lint OpenAPI dengan Spectral; deteksi perubahan merusak dengan oasdiff | Open source, berjalan di CI |
@@ -2180,7 +2182,9 @@ Risiko teknis tertinggi adalah RT-01 dan RT-03 (skor 6). RT-01 mengancam NFR-01;
 | Pembaruan dependensi lewat Dependabot | Bawaan GitHub |
 | E2E portal dengan Playwright dan axe-core | Satu alat untuk alur dan aksesibilitas |
 | Injeksi gangguan dengan Toxiproxy | Latency dan putus koneksi terkontrol |
-| Runner unit test mengikuti bawaan `@nestjs/cli` 12, ditetapkan saat scaffold | Menghindari konfigurasi ganda |
+| Modul ESM (`nodenext`), unit test Vitest 4, lint oxlint `--type-aware` sesuai templat `ts-esm` `@nestjs/cli` 12; pnpm 10 lewat corepack | `jose` 6 dan `uuid` 14 hanya tersedia sebagai ESM; satu runner untuk semua paket |
+| Kuota harian dihitung per hari kalender UTC | Konsisten dengan waktu UTC di API; reset kuota terjadi pukul 07.00 WIB |
+| Metrik R0 memakai `prom-client` 15.1.3 walau paket ditandai *deprecated* (penerus `@prometheus-io/client`) | Penerus masih 0.x; migrasi dijadwalkan sebelum R1 |
 | Nama container `apihub-<mode>-<layanan>` | Isolasi demo dan produksi |
 
 ### 15.4 Referensi
