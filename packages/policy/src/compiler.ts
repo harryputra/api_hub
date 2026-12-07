@@ -87,7 +87,8 @@ function compileGrant(grant: CompileGrantInput): GrantPolicy {
  * sama sehingga jalur cepat dan jalur terjamin menghasilkan snapshot identik.
  */
 export function compileClientPolicy(input: CompileInput): ClientPolicy {
-  const generation = typeof input.generation === 'bigint' ? Number(input.generation) : input.generation;
+  const generation =
+    typeof input.generation === 'bigint' ? Number(input.generation) : input.generation;
   if (!Number.isSafeInteger(generation) || generation < 0) {
     throw new PolicyCompileError('generation di luar rentang bilangan bulat aman.');
   }

@@ -36,7 +36,10 @@ function rawQuery(req: Request): Record<string, string | string[]> {
   const raw = Object.create(null) as Record<string, string | string[]>;
   for (const [key, value] of new URL(req.originalUrl, 'http://data-service.invalid').searchParams) {
     const existing = raw[key];
-    raw[key] = existing === undefined ? value : [...(Array.isArray(existing) ? existing : [existing]), value];
+    raw[key] =
+      existing === undefined
+        ? value
+        : [...(Array.isArray(existing) ? existing : [existing]), value];
   }
   return raw;
 }
@@ -53,13 +56,21 @@ export class PublicationsService {
     @Inject(CursorCodec) private readonly cursors: CursorCodec,
   ) {}
 
-  async list(context: AccessContext, req: Request & { id?: unknown }, res: Response): Promise<DataEnvelope> {
+  async list(
+    context: AccessContext,
+    req: Request & { id?: unknown },
+    res: Response,
+  ): Promise<DataEnvelope> {
     const parsed = parseListPublicationsQuery(rawQuery(req));
     if (!parsed.ok) throw new ApiProblem(parsed.code, { detail: parsed.detail });
     const query: ListPublicationsQuery = parsed.value;
     const requestId = typeof req.id === 'string' ? req.id : '';
 
-    const projection = resolveProjection(catalogFieldNames(context.endpoint.resource), context.resource.fields, query.fields);
+    const projection = resolveProjection(
+      catalogFieldNames(context.endpoint.resource),
+      context.resource.fields,
+      query.fields,
+    );
     if (!projection.ok) {
       throw new ApiProblem('FIELD_NOT_ENTITLED', {
         detail: `Field berikut di luar hak akses grant: ${projection.notEntitled.join(', ')}.`,
@@ -74,10 +85,17 @@ export class PublicationsService {
       after = decoded;
     }
 
-    const filter = effectiveFilter(context.resource.constraints, publicationClientConstraints(query));
+    const filter = effectiveFilter(
+      context.resource.constraints,
+      publicationClientConstraints(query),
+    );
     if (filter.empty) {
       // Irisan kosong: tidak ada record yang boleh dilihat, sumber tidak dipanggil (ADR-013).
-      return { data: [], meta: { page_size: query.pageSize, next_cursor: null, data_as_of: nowIsoSeconds() }, request_id: requestId };
+      return {
+        data: [],
+        meta: { page_size: query.pageSize, next_cursor: null, data_as_of: nowIsoSeconds() },
+        request_id: requestId,
+      };
     }
 
     const traceparent = req.headers['traceparent'];
@@ -88,7 +106,9 @@ export class PublicationsService {
       ...(after ? { after } : {}),
       pageSize: query.pageSize,
       requestId,
-      ...(typeof traceparent === 'string' && TRACEPARENT_PATTERN.test(traceparent) ? { traceparent } : {}),
+      ...(typeof traceparent === 'string' && TRACEPARENT_PATTERN.test(traceparent)
+        ? { traceparent }
+        : {}),
       deadline: context.startedAt + REQUEST_BUDGET_MS,
     });
     setAccessLogFields(res, { upstream_ms: page.upstreamMs });

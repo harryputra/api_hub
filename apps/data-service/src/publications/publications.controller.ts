@@ -13,7 +13,10 @@ export class PublicationsController {
 
   /** API-01 `GET /api/v1/publications` (SDD §7.3). */
   @DataEndpoint('listPublications')
-  async list(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<DataEnvelope> {
+  async list(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<DataEnvelope> {
     const context = await this.access.authorize(req, res, 'listPublications');
     return this.publications.list(context, req, res);
   }

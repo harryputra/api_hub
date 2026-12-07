@@ -23,16 +23,25 @@ describe('RecordGuard (ADR-013 lapis kedua)', () => {
     ]);
     expect(dropped).toEqual([1]);
     expect(events.events).toEqual([
-      expect.objectContaining({ type: 'row_limit_violation', client_id: 'client-a', dropped: 1, request_id: 'req-1' }),
+      expect.objectContaining({
+        type: 'row_limit_violation',
+        client_id: 'client-a',
+        dropped: 1,
+        request_id: 'req-1',
+      }),
     ]);
   });
 
   it('tanpa pelanggaran tidak ada event', () => {
     const events = new MemorySecurityEvents();
     const guard = new RecordGuard(events, () => undefined);
-    expect(guard.apply([{ title: 'A' }], [], ['title'], { clientId: 'c', resource: 'publications', requestId: 'r' })).toEqual([
-      { title: 'A' },
-    ]);
+    expect(
+      guard.apply([{ title: 'A' }], [], ['title'], {
+        clientId: 'c',
+        resource: 'publications',
+        requestId: 'r',
+      }),
+    ).toEqual([{ title: 'A' }]);
     expect(events.events).toHaveLength(0);
   });
 });

@@ -22,7 +22,9 @@ const JWKS_RETRY_MS = 10_000;
  * request pertama, menjalankan server metrik internal, dan menutup semua koneksi saat berhenti.
  */
 @Injectable()
-export class RuntimeLifecycle implements OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown {
+export class RuntimeLifecycle
+  implements OnModuleInit, OnApplicationBootstrap, OnApplicationShutdown
+{
   private readonly logger = new Logger(RuntimeLifecycle.name);
   private jwksTimer: NodeJS.Timeout | undefined;
   private metricsServer: Server | undefined;
@@ -41,7 +43,11 @@ export class RuntimeLifecycle implements OnModuleInit, OnApplicationBootstrap, O
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    this.metricsServer = await startMetricsServer(this.metrics.registry, this.config.METRICS_PORT, this.config.METRICS_HOST);
+    this.metricsServer = await startMetricsServer(
+      this.metrics.registry,
+      this.config.METRICS_PORT,
+      this.config.METRICS_HOST,
+    );
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -58,7 +64,9 @@ export class RuntimeLifecycle implements OnModuleInit, OnApplicationBootstrap, O
     keys.refresh().then(
       () => this.logger.log('JWKS termuat'),
       (error: unknown) => {
-        this.logger.warn(`JWKS belum dapat dimuat, dicoba lagi: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.warn(
+          `JWKS belum dapat dimuat, dicoba lagi: ${error instanceof Error ? error.message : String(error)}`,
+        );
         this.jwksTimer = setTimeout(() => this.loadJwks(), JWKS_RETRY_MS);
         this.jwksTimer.unref();
       },

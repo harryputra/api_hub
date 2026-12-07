@@ -30,7 +30,11 @@ export const dataServiceConfigSchema = z
   })
   .superRefine((config, context) => {
     // Kunci yang sama untuk dua domain membuat pseudonim antar-domain dapat dikorelasikan (ADR-008).
-    const keys = [config.PSEUDONYM_KEY_PUBLICATION, config.PSEUDONYM_KEY_EMPLOYEE, config.CURSOR_HMAC_KEY];
+    const keys = [
+      config.PSEUDONYM_KEY_PUBLICATION,
+      config.PSEUDONYM_KEY_EMPLOYEE,
+      config.CURSOR_HMAC_KEY,
+    ];
     if (new Set(keys).size !== keys.length) {
       context.addIssue({
         code: 'custom',

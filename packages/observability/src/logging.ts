@@ -96,7 +96,10 @@ export function createLogger(settings: LoggerSettings, destination?: Destination
   return destination ? pino(options, destination) : pino(options);
 }
 
-function withAccessFields(res: ServerResponse, loggable: Record<string, unknown>): Record<string, unknown> {
+function withAccessFields(
+  res: ServerResponse,
+  loggable: Record<string, unknown>,
+): Record<string, unknown> {
   const fields = getAccessLogFields(res);
   const code = getProblemCode(res);
   return { ...loggable, ...fields, status: res.statusCode, ...(code ? { code } : {}) };
@@ -119,7 +122,9 @@ export function createHttpLoggerOptions(
       res.setHeader('X-Request-ID', id);
       return id;
     },
-    customProps: (req: IncomingMessage) => ({ request_id: (req as IncomingMessage & { id?: unknown }).id }),
+    customProps: (req: IncomingMessage) => ({
+      request_id: (req as IncomingMessage & { id?: unknown }).id,
+    }),
     serializers: {
       req: (req: IncomingMessage) => ({ method: req.method, path: pathOf(req) }),
       res: (res: ServerResponse) => ({ status_code: res.statusCode }),
@@ -130,8 +135,11 @@ export function createHttpLoggerOptions(
       err || res.statusCode >= 500 ? 'error' : 'info',
     customSuccessMessage: () => 'request completed',
     customErrorMessage: () => 'request failed',
-    customSuccessObject: (_req: IncomingMessage, res: ServerResponse, loggable: Record<string, unknown>) =>
-      withAccessFields(res, loggable),
+    customSuccessObject: (
+      _req: IncomingMessage,
+      res: ServerResponse,
+      loggable: Record<string, unknown>,
+    ) => withAccessFields(res, loggable),
     customErrorObject: (
       _req: IncomingMessage,
       res: ServerResponse,

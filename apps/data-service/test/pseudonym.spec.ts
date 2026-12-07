@@ -26,6 +26,8 @@ describe('Pseudonymizer (ADR-008)', () => {
     expect(publication.pseudonym('P000001')).toBe(first);
     expect(publication.pseudonym('P000002')).not.toBe(first);
     expect(lecturer.pseudonym('SYN-L0001')).toMatch(LECTURER_ID_PATTERN);
-    expect(new Pseudonymizer('pub_', 'kunci-lain-0123456789abcdefghijklmnop').pseudonym('P000001')).not.toBe(first);
+    expect(
+      new Pseudonymizer('pub_', 'kunci-lain-0123456789abcdefghijklmnop').pseudonym('P000001'),
+    ).not.toBe(first);
   });
 });

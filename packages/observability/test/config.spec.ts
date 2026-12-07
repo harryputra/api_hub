@@ -25,7 +25,8 @@ describe('loadConfig', () => {
     const file = join(dir, 'redis_password');
     writeFileSync(file, 'dari-berkas-secret\n');
     expect(
-      loadConfig(schema, { PORT: '1', REDIS_PASSWORD: 'dari-env-xx', REDIS_PASSWORD_FILE: file }).REDIS_PASSWORD,
+      loadConfig(schema, { PORT: '1', REDIS_PASSWORD: 'dari-env-xx', REDIS_PASSWORD_FILE: file })
+        .REDIS_PASSWORD,
     ).toBe('dari-berkas-secret');
   });
 
@@ -44,9 +45,10 @@ describe('loadConfig', () => {
 
   it('string kosong dari Compose dianggap tidak diisi', () => {
     const optional = schema.extend({ PREVIOUS_KEY: z.string().min(32).optional() });
-    expect(loadConfig(optional, { PORT: '1', REDIS_PASSWORD: 'rahasia-panjang', PREVIOUS_KEY: '' }).PREVIOUS_KEY).toBe(
-      undefined,
-    );
+    expect(
+      loadConfig(optional, { PORT: '1', REDIS_PASSWORD: 'rahasia-panjang', PREVIOUS_KEY: '' })
+        .PREVIOUS_KEY,
+    ).toBe(undefined);
     expect(() => loadConfig(schema, { PORT: '1', REDIS_PASSWORD: '' })).toThrow(/REDIS_PASSWORD/);
   });
 

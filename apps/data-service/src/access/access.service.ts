@@ -1,4 +1,9 @@
-import { ApiProblem, DATA_ENDPOINTS, type DataEndpointDefinition, type DataOperationId } from '@apihub/contracts';
+import {
+  ApiProblem,
+  DATA_ENDPOINTS,
+  type DataEndpointDefinition,
+  type DataOperationId,
+} from '@apihub/contracts';
 import { setAccessLogFields } from '@apihub/observability';
 import {
   evaluateAccess,
@@ -28,7 +33,8 @@ export interface AccessContext {
 }
 
 function invalidToken(reason: TokenRejectReason | 'azp_mismatch'): ApiProblem {
-  const error = reason === 'missing' ? 'Bearer realm="api-hub-data"' : 'Bearer error="invalid_token"';
+  const error =
+    reason === 'missing' ? 'Bearer realm="api-hub-data"' : 'Bearer error="invalid_token"';
   return new ApiProblem('INVALID_TOKEN', { headers: { 'WWW-Authenticate': error } });
 }
 
@@ -67,7 +73,11 @@ export class DataAccessService {
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
 
-  async authorize(req: Request, res: Response, operationId: DataOperationId): Promise<AccessContext> {
+  async authorize(
+    req: Request,
+    res: Response,
+    operationId: DataOperationId,
+  ): Promise<AccessContext> {
     const startedAt = Date.now();
     const endpoint = DATA_ENDPOINTS[operationId];
     setAccessLogFields(res, { route: endpoint.path });
@@ -85,7 +95,8 @@ export class DataAccessService {
     try {
       lookup = await this.resolver.resolve(clientId, startedAt);
     } catch (error) {
-      if (error instanceof PolicyUnavailableError) setAccessLogFields(res, { reason: error.reason });
+      if (error instanceof PolicyUnavailableError)
+        setAccessLogFields(res, { reason: error.reason });
       throw error;
     }
     if (lookup.kind === 'denied') {
@@ -93,7 +104,10 @@ export class DataAccessService {
       throw new ApiProblem(lookup.code);
     }
     const { policy } = lookup;
-    setAccessLogFields(res, { application_id: policy.application_id, policy_generation: policy.generation });
+    setAccessLogFields(res, {
+      application_id: policy.application_id,
+      policy_generation: policy.generation,
+    });
 
     const decision = evaluateAccess({
       policy,
@@ -112,9 +126,17 @@ export class DataAccessService {
       const headers = await this.limiter.consume(clientId, policy.limits, startedAt);
       for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
     } catch (error) {
-      if (error instanceof PolicyUnavailableError) setAccessLogFields(res, { reason: error.reason });
+      if (error instanceof PolicyUnavailableError)
+        setAccessLogFields(res, { reason: error.reason });
       throw error;
     }
-    return { clientId, policy, grant: decision.grant, resource: decision.resource, endpoint, startedAt };
+    return {
+      clientId,
+      policy,
+      grant: decision.grant,
+      resource: decision.resource,
+      endpoint,
+      startedAt,
+    };
   }
 }

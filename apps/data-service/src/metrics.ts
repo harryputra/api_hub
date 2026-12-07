@@ -1,4 +1,10 @@
-import { Counter, Gauge, Histogram, createHttpMetrics, type HttpMetrics } from '@apihub/observability';
+import {
+  Counter,
+  Gauge,
+  Histogram,
+  createHttpMetrics,
+  type HttpMetrics,
+} from '@apihub/observability';
 import type { PolicyLookupResult } from './policy/policy-resolver.js';
 import type { CircuitState, SourceObserver } from './adapters/resilient-source.js';
 

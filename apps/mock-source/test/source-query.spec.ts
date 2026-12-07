@@ -32,7 +32,13 @@ describe('parseSourceQuery', () => {
     });
     expect(query.units).toEqual(new Set(['TRIN', 'TMS']));
     expect(query.years).toEqual(new Set([2024, 2025]));
-    expect(query).toMatchObject({ yearMin: 2020, yearMax: 2026, type: 'JOURNAL', after: 'P000010', limit: 200 });
+    expect(query).toMatchObject({
+      yearMin: 2020,
+      yearMax: 2026,
+      type: 'JOURNAL',
+      after: 'P000010',
+      limit: 200,
+    });
     expect(query.updatedSince).toBe(Date.UTC(2025, 0, 1));
   });
 
@@ -58,7 +64,10 @@ describe('querySource', () => {
     const seen: string[] = [];
     let after: string | undefined;
     for (let page = 0; page < 30; page += 1) {
-      const result = querySource(publications, parseSourceQuery({ limit: '200', ...(after ? { after } : {}) }));
+      const result = querySource(
+        publications,
+        parseSourceQuery({ limit: '200', ...(after ? { after } : {}) }),
+      );
       seen.push(...result.items.map((item) => item.id));
       if (result.next_after === null) break;
       after = result.next_after;
@@ -70,7 +79,13 @@ describe('querySource', () => {
   it('menerapkan filter unit (beririsan), tahun, jenis, dan updated_since', () => {
     const result = querySource(
       publications,
-      parseSourceQuery({ units: 'TRIN', years: '2025,2026', type: 'JOURNAL', updated_since: '2026-01-01T00:00:00Z', limit: '200' }),
+      parseSourceQuery({
+        units: 'TRIN',
+        years: '2025,2026',
+        type: 'JOURNAL',
+        updated_since: '2026-01-01T00:00:00Z',
+        limit: '200',
+      }),
     );
     expect(result.items.length).toBeGreaterThan(0);
     for (const item of result.items) {
@@ -82,12 +97,18 @@ describe('querySource', () => {
   });
 
   it('menerapkan rentang tahun inklusif', () => {
-    const result = querySource(publications, parseSourceQuery({ year_min: '2020', year_max: '2021', limit: '200' }));
+    const result = querySource(
+      publications,
+      parseSourceQuery({ year_min: '2020', year_max: '2021', limit: '200' }),
+    );
     expect(result.items.every((item) => item.year >= 2020 && item.year <= 2021)).toBe(true);
   });
 
   it('next_after null bila tidak ada lagi record yang cocok', () => {
     const last = publications[publications.length - 1];
-    expect(querySource(publications, parseSourceQuery({ after: last?.id }))).toEqual({ items: [], next_after: null });
+    expect(querySource(publications, parseSourceQuery({ after: last?.id }))).toEqual({
+      items: [],
+      next_after: null,
+    });
   });
 });

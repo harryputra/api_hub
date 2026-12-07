@@ -6,7 +6,12 @@ describe('filter efektif ADR-013', () => {
   it('mengubah filter client menjadi batasan', () => {
     expect(publicationClientConstraints({ pageSize: 20 })).toEqual([]);
     expect(
-      publicationClientConstraints({ pageSize: 20, organizationIds: ['TRIN'], yearFrom: 2020, yearTo: 2025 }),
+      publicationClientConstraints({
+        pageSize: 20,
+        organizationIds: ['TRIN'],
+        yearFrom: 2020,
+        yearTo: 2025,
+      }),
     ).toEqual([
       { attribute: 'organization_ids', op: 'in', value: ['TRIN'] },
       { attribute: 'publication_year', op: 'gte', value: 2020 },
@@ -20,7 +25,12 @@ describe('filter efektif ADR-013', () => {
         { attribute: 'organization_ids', op: 'in', value: ['TRIN', 'TMS'] },
         { attribute: 'publication_year', op: 'gte', value: 2022 },
       ],
-      publicationClientConstraints({ pageSize: 20, organizationIds: ['TMS', 'AKT'], yearFrom: 2020, yearTo: 2025 }),
+      publicationClientConstraints({
+        pageSize: 20,
+        organizationIds: ['TMS', 'AKT'],
+        yearFrom: 2020,
+        yearTo: 2025,
+      }),
     );
     expect(filter).toEqual({
       empty: false,

@@ -8,7 +8,9 @@ import { AppModule } from './app.module.js';
 import { mockSourceConfigSchema } from './config.js';
 
 const config = loadConfig(mockSourceConfigSchema);
-const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+const { version } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as {
   version: string;
 };
 const app = await NestFactory.create<NestExpressApplication>(AppModule.register(config, version), {

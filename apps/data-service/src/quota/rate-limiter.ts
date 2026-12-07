@@ -52,7 +52,11 @@ export class RateLimiter {
   constructor(private readonly counter: QuotaCounter) {}
 
   /** Mengembalikan header `RateLimit-*` untuk respons sukses; melempar 429 bila batas terlampaui. */
-  async consume(clientId: string, limits: QuotaLimits, now: number): Promise<Record<string, string>> {
+  async consume(
+    clientId: string,
+    limits: QuotaLimits,
+    now: number,
+  ): Promise<Record<string, string>> {
     const nowSeconds = Math.floor(now / 1000);
     const minuteEpoch = Math.floor(nowSeconds / 60);
     const minuteReset = 60 - (nowSeconds % 60);
@@ -69,10 +73,14 @@ export class RateLimiter {
     };
     if (counts.day > limits.per_day) {
       const dayReset = 86_400 - (nowSeconds % 86_400);
-      throw new ApiProblem('QUOTA_EXCEEDED', { headers: { ...headers, 'Retry-After': String(dayReset) } });
+      throw new ApiProblem('QUOTA_EXCEEDED', {
+        headers: { ...headers, 'Retry-After': String(dayReset) },
+      });
     }
     if (counts.minute > limits.per_minute) {
-      throw new ApiProblem('RATE_LIMITED', { headers: { ...headers, 'Retry-After': String(minuteReset) } });
+      throw new ApiProblem('RATE_LIMITED', {
+        headers: { ...headers, 'Retry-After': String(minuteReset) },
+      });
     }
     return headers;
   }

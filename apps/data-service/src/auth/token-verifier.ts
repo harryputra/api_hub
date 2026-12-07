@@ -67,10 +67,14 @@ function reasonFor(error: unknown): TokenRejectReason {
     return 'algorithm';
   }
   if (error instanceof errors.JWSSignatureVerificationFailed) return 'signature';
-  if (error instanceof errors.JWKSNoMatchingKey || error instanceof errors.JWKSMultipleMatchingKeys) {
+  if (
+    error instanceof errors.JWKSNoMatchingKey ||
+    error instanceof errors.JWKSMultipleMatchingKeys
+  ) {
     return 'unknown_key';
   }
-  if (error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid) return 'keys_unavailable';
+  if (error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid)
+    return 'keys_unavailable';
   if (error instanceof errors.JOSEError) return 'malformed';
   // Satu-satunya I/O di jwtVerify adalah pengambilan JWKS; galat jaringannya bukan JOSEError.
   return 'keys_unavailable';
@@ -84,7 +88,8 @@ export class TokenVerifier {
   ) {}
 
   async verify(authorization: string | undefined): Promise<TokenVerification> {
-    if (authorization === undefined || authorization.length === 0) return { ok: false, reason: 'missing' };
+    if (authorization === undefined || authorization.length === 0)
+      return { ok: false, reason: 'missing' };
     if (authorization.length > MAX_TOKEN_LENGTH) return { ok: false, reason: 'malformed' };
     const match = BEARER_PATTERN.exec(authorization);
     const jwt = match?.[1];
@@ -107,7 +112,8 @@ export class TokenVerifier {
     // Keycloak menandai access token dengan `typ: Bearer`; ID token dan refresh token ditolak.
     if (payload['typ'] !== 'Bearer') return { ok: false, reason: 'typ' };
     const azp = payload['azp'];
-    if (typeof azp !== 'string' || azp.length === 0 || azp.length > 255) return { ok: false, reason: 'claims' };
+    if (typeof azp !== 'string' || azp.length === 0 || azp.length > 255)
+      return { ok: false, reason: 'claims' };
     const { exp, iat } = payload;
     if (exp === undefined || iat === undefined || exp - iat > MAX_TOKEN_LIFETIME_SECONDS) {
       return { ok: false, reason: 'lifetime' };

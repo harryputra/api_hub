@@ -23,7 +23,9 @@ const CANONICAL_TO_SOURCE_TYPE = Object.fromEntries(
   Object.entries(SOURCE_TYPE_TO_CANONICAL).map(([source, canonical]) => [canonical, source]),
 ) as Record<PublicationType, keyof typeof SOURCE_TYPE_TO_CANONICAL>;
 
-const sourceTypes = Object.keys(SOURCE_TYPE_TO_CANONICAL) as [keyof typeof SOURCE_TYPE_TO_CANONICAL];
+const sourceTypes = Object.keys(SOURCE_TYPE_TO_CANONICAL) as [
+  keyof typeof SOURCE_TYPE_TO_CANONICAL,
+];
 
 // Objek tidak ketat: field baru dari sumber dibuang di sini, sehingga tidak pernah lolos (NT-04).
 const sourcePublicationSchema = z.object({
@@ -36,7 +38,12 @@ const sourcePublicationSchema = z.object({
   url: z.string().max(2_048).nullable(),
   indexing: z.array(z.string().max(100)).max(50),
   authors: z
-    .array(z.object({ name: z.string().min(1).max(300), lecturer_id: z.string().min(1).max(128).nullable() }))
+    .array(
+      z.object({
+        name: z.string().min(1).max(300),
+        lecturer_id: z.string().min(1).max(128).nullable(),
+      }),
+    )
     .max(200),
   units: z.array(z.string().max(32)).max(50),
   updated_at: z.string().max(40),
@@ -86,7 +93,9 @@ function isoSeconds(value: string): string | null {
 function joinValues(bounds: AttributeBounds, attribute: string, kind: 'string' | 'number'): string {
   const values = bounds.values ?? [];
   if (!values.every((value) => typeof value === kind)) {
-    throw new ApiProblem('INTERNAL_ERROR', { cause: new Error(`Tipe batas ${attribute} tidak sesuai.`) });
+    throw new ApiProblem('INTERNAL_ERROR', {
+      cause: new Error(`Tipe batas ${attribute} tidak sesuai.`),
+    });
   }
   return values.join(',');
 }
@@ -105,7 +114,10 @@ export class PublicationAdapter {
 
   async list(request: PublicationListRequest): Promise<AdapterPage<PublicationRecord>> {
     const url = this.sourceUrl(request);
-    const headers: Record<string, string> = { Accept: 'application/json', 'X-Request-ID': request.requestId };
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'X-Request-ID': request.requestId,
+    };
     if (request.traceparent) headers['traceparent'] = request.traceparent;
 
     let response: { readonly body: unknown; readonly elapsedMs: number };
@@ -118,7 +130,9 @@ export class PublicationAdapter {
 
     const page = sourcePageSchema.safeParse(response.body);
     if (!page.success || page.data.items.length > request.pageSize) {
-      throw new ApiProblem('UPSTREAM_ERROR', { detail: 'Sistem sumber mengembalikan halaman yang tidak sesuai kontrak.' });
+      throw new ApiProblem('UPSTREAM_ERROR', {
+        detail: 'Sistem sumber mengembalikan halaman yang tidak sesuai kontrak.',
+      });
     }
     const records: PublicationRecord[] = [];
     for (const item of page.data.items) {
@@ -128,7 +142,9 @@ export class PublicationAdapter {
     const invalid = page.data.items.length - records.length;
     if (invalid > 0) this.onInvalidRecords(invalid);
     if (invalid > page.data.items.length * INVALID_RECORD_RATIO) {
-      throw new ApiProblem('UPSTREAM_ERROR', { detail: 'Terlalu banyak record tidak valid dari sistem sumber.' });
+      throw new ApiProblem('UPSTREAM_ERROR', {
+        detail: 'Terlalu banyak record tidak valid dari sistem sumber.',
+      });
     }
     const asOf = page.data.as_of === undefined ? null : isoSeconds(page.data.as_of);
     return {
@@ -140,16 +156,23 @@ export class PublicationAdapter {
   }
 
   private sourceUrl(request: PublicationListRequest): URL {
-    const url = new URL('publications', this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`);
+    const url = new URL(
+      'publications',
+      this.baseUrl.endsWith('/') ? this.baseUrl : `${this.baseUrl}/`,
+    );
     const params = url.searchParams;
     for (const [attribute, bounds] of Object.entries(request.bounds)) {
       if (!SUPPORTED_BOUNDS.has(attribute)) {
         // Batas grant yang tidak dapat diterapkan di sumber tidak boleh diam-diam diabaikan.
-        throw new ApiProblem('INTERNAL_ERROR', { cause: new Error(`Atribut batas ${attribute} tidak didukung.`) });
+        throw new ApiProblem('INTERNAL_ERROR', {
+          cause: new Error(`Atribut batas ${attribute} tidak didukung.`),
+        });
       }
       if (attribute === 'organization_ids') {
         if (bounds.min !== undefined || bounds.max !== undefined) {
-          throw new ApiProblem('INTERNAL_ERROR', { cause: new Error('Batas rentang organization_ids tidak didukung.') });
+          throw new ApiProblem('INTERNAL_ERROR', {
+            cause: new Error('Batas rentang organization_ids tidak didukung.'),
+          });
         }
         if (bounds.values) params.set('units', joinValues(bounds, attribute, 'string'));
       } else {
@@ -182,7 +205,10 @@ export class PublicationAdapter {
       indexing: source.indexing,
       authors: source.authors.map((author) => ({
         display_name: author.name,
-        lecturer_id: author.lecturer_id === null ? null : this.pseudonyms.lecturer.pseudonym(author.lecturer_id),
+        lecturer_id:
+          author.lecturer_id === null
+            ? null
+            : this.pseudonyms.lecturer.pseudonym(author.lecturer_id),
         is_internal: author.lecturer_id !== null,
       })),
       organization_ids: source.units,

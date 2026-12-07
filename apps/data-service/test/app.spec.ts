@@ -38,7 +38,8 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
   let testApp: TestApp;
   let token: string;
   const http = () => request(testApp.app.getHttpServer());
-  const get = (path: string, bearer: string = token) => http().get(path).set('Authorization', `Bearer ${bearer}`);
+  const get = (path: string, bearer: string = token) =>
+    http().get(path).set('Authorization', `Bearer ${bearer}`);
 
   beforeAll(async () => {
     keys = await createTestKeys();
@@ -79,12 +80,18 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
   function expectProblem(response: request.Response, status: number, code: string): void {
     expect(response.status).toBe(status);
     expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
-    expect(response.body).toMatchObject({ status, code, type: expect.stringMatching(/^https:\/\/api\.test\/problems\//) });
+    expect(response.body).toMatchObject({
+      status,
+      code,
+      type: expect.stringMatching(/^https:\/\/api\.test\/problems\//),
+    });
     expect(response.body.request_id).toBe(response.headers['x-request-id']);
   }
 
   it('E2E-01: 200 dengan amplop standar, header, dan hanya field yang di-entitle', async () => {
-    const response = await get(`${PATH}?page_size=2`).set('X-Request-ID', 'req-e2e01-abcdef').expect(200);
+    const response = await get(`${PATH}?page_size=2`)
+      .set('X-Request-ID', 'req-e2e01-abcdef')
+      .expect(200);
     expect(response.headers['x-request-id']).toBe('req-e2e01-abcdef');
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.headers['x-content-type-options']).toBe('nosniff');
@@ -93,13 +100,23 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
     expect(response.headers['ratelimit-reset']).toMatch(/^\d+$/);
     expect(response.headers['x-powered-by']).toBeUndefined();
     expect(response.headers['x-frame-options']).toBe('DENY');
-    expect(response.headers['content-security-policy']).toBe("default-src 'none'; frame-ancestors 'none'");
-    expect(response.headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
+    expect(response.headers['content-security-policy']).toBe(
+      "default-src 'none'; frame-ancestors 'none'",
+    );
+    expect(response.headers['strict-transport-security']).toBe(
+      'max-age=31536000; includeSubDomains',
+    );
     expect(response.body.request_id).toBe('req-e2e01-abcdef');
     expect(response.body.meta).toMatchObject({ page_size: 2, data_as_of: '2026-12-07T03:00:00Z' });
     expect(response.body.meta.next_cursor).toEqual(expect.any(String));
     for (const record of response.body.data) {
-      expect(Object.keys(record).sort()).toEqual(['organization_ids', 'publication_id', 'publication_year', 'title', 'updated_at']);
+      expect(Object.keys(record).sort()).toEqual([
+        'organization_ids',
+        'publication_id',
+        'publication_year',
+        'title',
+        'updated_at',
+      ]);
       expect(record.publication_id).toMatch(PUBLICATION_ID_PATTERN);
       expect(record.organization_ids).toContain('TRIN');
     }
@@ -112,7 +129,9 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
     for (let page = 0; page < 5; page += 1) {
       const query: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
       const response = await get(`${PATH}?page_size=2${query}`).expect(200);
-      seen.push(...response.body.data.map((record: { publication_id: string }) => record.publication_id));
+      seen.push(
+        ...response.body.data.map((record: { publication_id: string }) => record.publication_id),
+      );
       cursor = response.body.meta.next_cursor;
       if (cursor === null) break;
     }
@@ -145,7 +164,9 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
     };
     const response = await get(PATH).expect(200);
     expect(response.body.data).toHaveLength(2);
-    expect(events.events).toEqual([expect.objectContaining({ type: 'row_limit_violation', dropped: 1, client_id: CLIENT_ID })]);
+    expect(events.events).toEqual([
+      expect.objectContaining({ type: 'row_limit_violation', dropped: 1, client_id: CLIENT_ID }),
+    ]);
   });
 
   it('NT-04: fields di luar entitlement 403 FIELD_NOT_ENTITLED; fields sah memproyeksikan', async () => {
@@ -165,7 +186,11 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
   });
 
   it('NT-01: umur token >900 detik ditolak', async () => {
-    expectProblem(await get(PATH, await keys.sign({}, { lifetimeSeconds: 1_200 })), 401, 'INVALID_TOKEN');
+    expectProblem(
+      await get(PATH, await keys.sign({}, { lifetimeSeconds: 1_200 })),
+      401,
+      'INVALID_TOKEN',
+    );
   });
 
   it('NT-02: scope token kurang menjadi 403 INSUFFICIENT_SCOPE', async () => {
@@ -175,11 +200,17 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
   });
 
   it('NT-02: tanpa grant (tanpa snapshot) menjadi 403 NO_ACTIVE_GRANT', async () => {
-    expectProblem(await get(PATH, await keys.sign({ azp: 'e2e-nogrant-production' })), 403, 'NO_ACTIVE_GRANT');
+    expectProblem(
+      await get(PATH, await keys.sign({ azp: 'e2e-nogrant-production' })),
+      403,
+      'NO_ACTIVE_GRANT',
+    );
   });
 
   it('NT-02: grant suspended menjadi 403 GRANT_INACTIVE', async () => {
-    store.setPolicy(clientPolicy({ generation: 2, grants: [grantPolicy({ status: 'suspended' })] }));
+    store.setPolicy(
+      clientPolicy({ generation: 2, grants: [grantPolicy({ status: 'suspended' })] }),
+    );
     testApp.invalidate(CLIENT_ID);
     expectProblem(await get(PATH), 403, 'GRANT_INACTIVE');
   });
@@ -202,7 +233,12 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
   });
 
   it('NT-02: grant tanpa scope endpoint menjadi 403 INSUFFICIENT_SCOPE', async () => {
-    store.setPolicy(clientPolicy({ generation: 2, grants: [grantPolicy({ scopes: ['publication.metrics.read'] })] }));
+    store.setPolicy(
+      clientPolicy({
+        generation: 2,
+        grants: [grantPolicy({ scopes: ['publication.metrics.read'] })],
+      }),
+    );
     testApp.invalidate(CLIENT_ID);
     const response = await get(PATH);
     expectProblem(response, 403, 'INSUFFICIENT_SCOPE');
@@ -210,7 +246,12 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
   });
 
   it('grant kedaluwarsa menjadi 403 GRANT_INACTIVE; environment lain menjadi 403 ENVIRONMENT_MISMATCH', async () => {
-    store.setPolicy(clientPolicy({ generation: 2, grants: [grantPolicy({ valid_until: '2026-01-02T00:00:00Z' })] }));
+    store.setPolicy(
+      clientPolicy({
+        generation: 2,
+        grants: [grantPolicy({ valid_until: '2026-01-02T00:00:00Z' })],
+      }),
+    );
     testApp.invalidate(CLIENT_ID);
     expectProblem(await get(PATH), 403, 'GRANT_INACTIVE');
     store.setPolicy(clientPolicy({ generation: 3, environment: 'sandbox' }));
@@ -219,7 +260,9 @@ describe('Data Service HTTP (E2E-01, NT-02, NT-04, NT-07 di tingkat layanan)', (
   });
 
   it('filter tahun, jenis, dan updated_since diteruskan ke sumber dalam bentuk kueri sumber', async () => {
-    await get(`${PATH}?year_from=2025&year_to=2026&type=book_chapter&updated_since=2026-01-01T00:00:00Z`).expect(200);
+    await get(
+      `${PATH}?year_from=2025&year_to=2026&type=book_chapter&updated_since=2026-01-01T00:00:00Z`,
+    ).expect(200);
     expect(Object.fromEntries(source.requests[0]?.searchParams ?? [])).toEqual({
       units: 'TRIN',
       year_min: '2025',

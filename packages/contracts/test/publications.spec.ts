@@ -159,8 +159,8 @@ describe('publicationRecordSchema', () => {
   });
 
   it('menolak identifier yang bukan pseudonim', () => {
-    expect(publicationRecordSchema.safeParse({ ...valid, publication_id: 'PUB-000123' }).success).toBe(
-      false,
-    );
+    expect(
+      publicationRecordSchema.safeParse({ ...valid, publication_id: 'PUB-000123' }).success,
+    ).toBe(false);
   });
 });

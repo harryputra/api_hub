@@ -31,19 +31,36 @@ describe('evaluateAccess', () => {
   });
 
   it('menerima client berstatus rotating', () => {
-    expect(evaluateAccess(request({ policy: policy({ client_status: 'rotating' }) })).allowed).toBe(true);
+    expect(evaluateAccess(request({ policy: policy({ client_status: 'rotating' }) })).allowed).toBe(
+      true,
+    );
   });
 
   it.each([
-    ['azp berbeda dengan snapshot', { azp: 'aplikasi-lain-production' }, 'INVALID_TOKEN', 'azp_mismatch'],
+    [
+      'azp berbeda dengan snapshot',
+      { azp: 'aplikasi-lain-production' },
+      'INVALID_TOKEN',
+      'azp_mismatch',
+    ],
     [
       'client disabled (NT-02)',
       { policy: policy({ client_status: 'disabled' }) },
       'CLIENT_DISABLED',
       'client_disabled',
     ],
-    ['client revoked', { policy: policy({ client_status: 'revoked' }) }, 'CLIENT_DISABLED', 'client_disabled'],
-    ['environment berbeda', { environment: 'sandbox' as const }, 'ENVIRONMENT_MISMATCH', 'environment_mismatch'],
+    [
+      'client revoked',
+      { policy: policy({ client_status: 'revoked' }) },
+      'CLIENT_DISABLED',
+      'client_disabled',
+    ],
+    [
+      'environment berbeda',
+      { environment: 'sandbox' as const },
+      'ENVIRONMENT_MISMATCH',
+      'environment_mismatch',
+    ],
     [
       'scope token kurang (NT-02)',
       { tokenScopes: new Set(['employee.lecturer-profile.read']) },

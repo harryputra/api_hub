@@ -60,10 +60,18 @@ export const bootstrapGrantRequestSchema = z
     const from = value.valid_from ? Date.parse(value.valid_from) : Date.now();
     const until = Date.parse(value.valid_until);
     if (until <= from) {
-      ctx.addIssue({ code: 'custom', path: ['valid_until'], message: 'valid_until harus setelah valid_from.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['valid_until'],
+        message: 'valid_until harus setelah valid_from.',
+      });
     }
     if (until - from > MAX_GRANT_DAYS * 24 * 3600 * 1000) {
-      ctx.addIssue({ code: 'custom', path: ['valid_until'], message: 'Masa grant maksimum 12 bulan.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['valid_until'],
+        message: 'Masa grant maksimum 12 bulan.',
+      });
     }
   });
 

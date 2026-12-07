@@ -27,12 +27,7 @@ export const DEFAULT_RESILIENCE: ResilienceSettings = {
 };
 
 export type SourceFailureKind =
-  | 'timeout'
-  | 'network'
-  | 'http_status'
-  | 'invalid_body'
-  | 'circuit_open'
-  | 'bulkhead_full';
+  'timeout' | 'network' | 'http_status' | 'invalid_body' | 'circuit_open' | 'bulkhead_full';
 
 export class SourceCallError extends Error {
   constructor(
@@ -55,7 +50,9 @@ export interface SourceObserver {
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
 
 function isTimeout(error: unknown): boolean {
-  return error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError');
+  return (
+    error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')
+  );
 }
 
 async function callOnce(
@@ -69,7 +66,9 @@ async function callOnce(
   try {
     response = await fetch(url, { headers, signal, redirect: 'error' });
   } catch (error) {
-    throw new SourceCallError(isTimeout(error) ? 'timeout' : 'network', undefined, { cause: error });
+    throw new SourceCallError(isTimeout(error) ? 'timeout' : 'network', undefined, {
+      cause: error,
+    });
   }
   if (!response.ok) {
     await response.body?.cancel();
@@ -84,7 +83,9 @@ async function callOnce(
   try {
     text = await response.text();
   } catch (error) {
-    throw new SourceCallError(isTimeout(error) ? 'timeout' : 'network', undefined, { cause: error });
+    throw new SourceCallError(isTimeout(error) ? 'timeout' : 'network', undefined, {
+      cause: error,
+    });
   }
   if (text.length > maxBodyBytes) throw new SourceCallError('invalid_body');
   try {
@@ -97,8 +98,10 @@ async function callOnce(
 function breakerFailure(error: unknown): SourceCallError {
   if (error instanceof SourceCallError) return error;
   const code = (error as { code?: unknown } | null)?.code;
-  if (code === 'EOPENBREAKER') return new SourceCallError('circuit_open', undefined, { cause: error });
-  if (code === 'ESEMLOCKED') return new SourceCallError('bulkhead_full', undefined, { cause: error });
+  if (code === 'EOPENBREAKER')
+    return new SourceCallError('circuit_open', undefined, { cause: error });
+  if (code === 'ESEMLOCKED')
+    return new SourceCallError('bulkhead_full', undefined, { cause: error });
   return new SourceCallError('network', undefined, { cause: error });
 }
 
@@ -114,9 +117,15 @@ export function sourceProblem(failure: SourceCallError): ApiProblem {
       return new ApiProblem('UPSTREAM_TIMEOUT', { cause: failure });
     case 'circuit_open':
     case 'network':
-      return new ApiProblem('UPSTREAM_UNAVAILABLE', { headers: { 'Retry-After': '30' }, cause: failure });
+      return new ApiProblem('UPSTREAM_UNAVAILABLE', {
+        headers: { 'Retry-After': '30' },
+        cause: failure,
+      });
     case 'bulkhead_full':
-      return new ApiProblem('UPSTREAM_UNAVAILABLE', { headers: { 'Retry-After': '1' }, cause: failure });
+      return new ApiProblem('UPSTREAM_UNAVAILABLE', {
+        headers: { 'Retry-After': '1' },
+        cause: failure,
+      });
     case 'http_status':
     case 'invalid_body':
       return new ApiProblem('UPSTREAM_ERROR', { cause: failure });
@@ -149,7 +158,9 @@ export class ResilientSourceClient {
       capacity: settings.maxConcurrent,
       // 4xx dari sumber berarti kueri adapter salah, bukan sumber sakit: tidak membuka circuit.
       errorFilter: (error: unknown) =>
-        error instanceof SourceCallError && error.kind === 'http_status' && (error.status ?? 500) < 500,
+        error instanceof SourceCallError &&
+        error.kind === 'http_status' &&
+        (error.status ?? 500) < 500,
     });
     this.breaker.on('open', () => observer.circuit('open'));
     this.breaker.on('halfOpen', () => observer.circuit('half_open'));
@@ -182,7 +193,11 @@ export class ResilientSourceClient {
         this.observer.call(failure.kind, Date.now() - attemptStarted);
         const [minJitter, maxJitter] = this.settings.retryJitterMs;
         const jitter = minJitter + Math.floor(this.random() * (maxJitter - minJitter + 1));
-        if (attempt === 1 && retryable(failure) && deadline - Date.now() - jitter > this.settings.retryMinRemainingMs) {
+        if (
+          attempt === 1 &&
+          retryable(failure) &&
+          deadline - Date.now() - jitter > this.settings.retryMinRemainingMs
+        ) {
           await new Promise((resolve) => setTimeout(resolve, jitter));
           continue;
         }

@@ -63,7 +63,9 @@ describe.runIf(url)('Redis Data Service (integrasi Valkey)', () => {
       );
     expect(await write(3)).toBe(1);
     expect(await write(2)).toBe(0);
-    expect(JSON.parse((await store.readSnapshot(clientId)) ?? 'null')).toMatchObject({ generation: 3 });
+    expect(JSON.parse((await store.readSnapshot(clientId)) ?? 'null')).toMatchObject({
+      generation: 3,
+    });
     expect(await store.readSnapshot(`uji-${randomUUID()}`)).toBeNull();
     await redis.del(policyKey(clientId), POLICY_DENYLIST_KEY, POLICY_META_KEY);
   });
@@ -98,7 +100,11 @@ describe.runIf(url)('Redis Data Service (integrasi Valkey)', () => {
 
   it('createRuntime: health ping, pesan invalidasi diterima, koneksi ditutup', async () => {
     const config = { ...testConfig('http://127.0.0.1:1'), REDIS_URL: url ?? '' };
-    const runtime = createRuntime(config, createDataServiceMetrics(), createLogger({ service: 'uji', version: 'uji', level: 'silent' }));
+    const runtime = createRuntime(
+      config,
+      createDataServiceMetrics(),
+      createLogger({ service: 'uji', version: 'uji', level: 'silent' }),
+    );
     const received: string[] = [];
     runtime.onInvalidation((target) => received.push(target));
     await expect.poll(() => received.includes('*')).toBe(true);

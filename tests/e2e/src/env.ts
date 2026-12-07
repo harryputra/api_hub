@@ -32,17 +32,23 @@ const trim = (url: string) => url.replace(/\/+$/, '');
 
 /** Variabel diisi runner `ci` dan workflow CI; nilai secret tidak pernah dicetak. */
 export function loadE2eEnv(env: NodeJS.ProcessEnv = process.env): E2eEnv {
-  const parsed = schema.safeParse(Object.fromEntries(Object.entries(env).filter(([, value]) => value !== '')));
+  const parsed = schema.safeParse(
+    Object.fromEntries(Object.entries(env).filter(([, value]) => value !== '')),
+  );
   if (!parsed.success) {
     const keys = [...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))];
-    throw new Error(`Variabel E2E tidak lengkap atau tidak valid: ${keys.join(', ')}. Jalankan lewat ./run.sh ci.`);
+    throw new Error(
+      `Variabel E2E tidak lengkap atau tidak valid: ${keys.join(', ')}. Jalankan lewat ./run.sh ci.`,
+    );
   }
   const value = parsed.data;
   const gateway = trim(value.E2E_GATEWAY_URL);
   return {
     gatewayUrl: gateway,
-    tokenUrl: value.E2E_TOKEN_URL ?? `${gateway}/realms/apihub-clients/protocol/openid-connect/token`,
-    portalTokenUrl: value.E2E_PORTAL_TOKEN_URL ?? `${gateway}/realms/apihub-portal/protocol/openid-connect/token`,
+    tokenUrl:
+      value.E2E_TOKEN_URL ?? `${gateway}/realms/apihub-clients/protocol/openid-connect/token`,
+    portalTokenUrl:
+      value.E2E_PORTAL_TOKEN_URL ?? `${gateway}/realms/apihub-portal/protocol/openid-connect/token`,
     dataServiceUrl: trim(value.E2E_DATA_SERVICE_URL),
     managementUrl: trim(value.E2E_MANAGEMENT_URL),
     consumerSecret: value.E2E_CONSUMER_SECRET,

@@ -11,7 +11,9 @@ import { createDataServiceMetrics } from './metrics.js';
 import { createRuntime } from './runtime.js';
 
 const config = loadConfig(dataServiceConfigSchema);
-const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+const { version } = JSON.parse(
+  readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as {
   version: string;
 };
 const metrics = createDataServiceMetrics();

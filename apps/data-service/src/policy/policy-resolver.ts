@@ -21,11 +21,7 @@ export interface PolicyStore {
 }
 
 export type PolicyUnavailableReason =
-  | 'redis_unreachable'
-  | 'meta_stale'
-  | 'meta_missing'
-  | 'snapshot_invalid'
-  | 'quota_unavailable';
+  'redis_unreachable' | 'meta_stale' | 'meta_missing' | 'snapshot_invalid' | 'quota_unavailable';
 
 /** 503 `POLICY_UNAVAILABLE`: kebijakan tidak dapat dipastikan sehingga request ditolak (fail closed). */
 export class PolicyUnavailableError extends ApiProblem {
@@ -86,7 +82,8 @@ export class PolicyResolver {
       return { kind: 'denied', code: 'CLIENT_DISABLED', reason: 'denylisted' };
     }
     const entry = await this.currentEntry(clientId, now);
-    if (entry.value === null) return { kind: 'denied', code: 'NO_ACTIVE_GRANT', reason: 'no_snapshot' };
+    if (entry.value === null)
+      return { kind: 'denied', code: 'NO_ACTIVE_GRANT', reason: 'no_snapshot' };
     return { kind: 'policy', policy: entry.value };
   }
 

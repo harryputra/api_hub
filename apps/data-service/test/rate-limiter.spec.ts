@@ -49,7 +49,9 @@ describe('RateLimiter', () => {
   it('penghitung gagal berarti 503 (fail closed)', async () => {
     const counter = new MemoryQuotaCounter();
     counter.failing = true;
-    const problem = await problemOf(new RateLimiter(counter).consume('c', { per_minute: 1, per_day: 1 }, NOW));
+    const problem = await problemOf(
+      new RateLimiter(counter).consume('c', { per_minute: 1, per_day: 1 }, NOW),
+    );
     expect(problem).toBeInstanceOf(PolicyUnavailableError);
     expect((problem as PolicyUnavailableError).reason).toBe('quota_unavailable');
   });

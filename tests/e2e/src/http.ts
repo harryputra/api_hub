@@ -8,7 +8,10 @@ export interface HttpResult {
 }
 
 export async function send(url: string, init: RequestInit = {}): Promise<HttpResult> {
-  const response = await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(20_000) });
+  const response = await fetch(url, {
+    ...init,
+    signal: init.signal ?? AbortSignal.timeout(20_000),
+  });
   const text = await response.text();
   let body: unknown = null;
   if (text.length > 0) {
@@ -23,11 +26,19 @@ export async function send(url: string, init: RequestInit = {}): Promise<HttpRes
 }
 
 /** Token client credentials dari endpoint token Keycloak (lewat gateway). */
-export async function clientToken(tokenUrl: string, clientId: string, secret: string): Promise<string> {
+export async function clientToken(
+  tokenUrl: string,
+  clientId: string,
+  secret: string,
+): Promise<string> {
   const result = await send(tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: clientId, client_secret: secret }),
+    body: new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: secret,
+    }),
   });
   const token = (result.body as { access_token?: unknown } | null)?.access_token;
   if (result.status !== 200 || typeof token !== 'string') {

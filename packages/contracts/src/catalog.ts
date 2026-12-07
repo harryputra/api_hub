@@ -28,13 +28,7 @@ export type DomainCode = (typeof DOMAINS)[number]['code'];
 export const CONSTRAINT_OPERATORS = ['eq', 'in', 'gte', 'lte'] as const;
 export type ConstraintOperator = (typeof CONSTRAINT_OPERATORS)[number];
 
-export type FieldDataType =
-  | 'string'
-  | 'integer'
-  | 'datetime'
-  | 'enum'
-  | 'string[]'
-  | 'object[]';
+export type FieldDataType = 'string' | 'integer' | 'datetime' | 'enum' | 'string[]' | 'object[]';
 
 export interface FieldDefinition {
   readonly name: string;
@@ -94,7 +88,9 @@ export const PRODUCTS: readonly ProductDefinition[] = [
     name: 'Rekaman publikasi',
     classification: 'INTERNAL',
     lifecycleStatus: 'published',
-    versions: [{ version: 'v1', openapiPath: 'packages/contracts/openapi/publication-records.v1.yaml' }],
+    versions: [
+      { version: 'v1', openapiPath: 'packages/contracts/openapi/publication-records.v1.yaml' },
+    ],
     scopes: [{ code: 'publication.records.read', riskLevel: 'low' }],
   },
 ];
@@ -105,17 +101,83 @@ export const RESOURCES: readonly ResourceDefinition[] = [
     product: 'publication-records',
     contractVersion: '0.1-draft',
     fields: [
-      { name: 'publication_id', dataType: 'string', classification: 'PUBLIC', isPersonalData: false, isIdentifier: true },
-      { name: 'title', dataType: 'string', classification: 'PUBLIC', isPersonalData: false, isIdentifier: false },
-      { name: 'publication_type', dataType: 'enum', classification: 'PUBLIC', isPersonalData: false, isIdentifier: false },
-      { name: 'publication_year', dataType: 'integer', classification: 'PUBLIC', isPersonalData: false, isIdentifier: false },
-      { name: 'venue_name', dataType: 'string', classification: 'PUBLIC', isPersonalData: false, isIdentifier: false },
-      { name: 'doi', dataType: 'string', classification: 'PUBLIC', isPersonalData: false, isIdentifier: false },
-      { name: 'url', dataType: 'string', classification: 'PUBLIC', isPersonalData: false, isIdentifier: false },
-      { name: 'indexing', dataType: 'string[]', classification: 'PUBLIC', isPersonalData: false, isIdentifier: false },
-      { name: 'authors', dataType: 'object[]', classification: 'INTERNAL', isPersonalData: true, isIdentifier: false },
-      { name: 'organization_ids', dataType: 'string[]', classification: 'INTERNAL', isPersonalData: false, isIdentifier: false },
-      { name: 'updated_at', dataType: 'datetime', classification: 'INTERNAL', isPersonalData: false, isIdentifier: false },
+      {
+        name: 'publication_id',
+        dataType: 'string',
+        classification: 'PUBLIC',
+        isPersonalData: false,
+        isIdentifier: true,
+      },
+      {
+        name: 'title',
+        dataType: 'string',
+        classification: 'PUBLIC',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
+      {
+        name: 'publication_type',
+        dataType: 'enum',
+        classification: 'PUBLIC',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
+      {
+        name: 'publication_year',
+        dataType: 'integer',
+        classification: 'PUBLIC',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
+      {
+        name: 'venue_name',
+        dataType: 'string',
+        classification: 'PUBLIC',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
+      {
+        name: 'doi',
+        dataType: 'string',
+        classification: 'PUBLIC',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
+      {
+        name: 'url',
+        dataType: 'string',
+        classification: 'PUBLIC',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
+      {
+        name: 'indexing',
+        dataType: 'string[]',
+        classification: 'PUBLIC',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
+      {
+        name: 'authors',
+        dataType: 'object[]',
+        classification: 'INTERNAL',
+        isPersonalData: true,
+        isIdentifier: false,
+      },
+      {
+        name: 'organization_ids',
+        dataType: 'string[]',
+        classification: 'INTERNAL',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
+      {
+        name: 'updated_at',
+        dataType: 'datetime',
+        classification: 'INTERNAL',
+        isPersonalData: false,
+        isIdentifier: false,
+      },
     ],
     constraintAttributes: [
       { attribute: 'organization_ids', dataType: 'string[]', operators: ['in'] },

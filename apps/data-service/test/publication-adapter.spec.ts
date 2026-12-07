@@ -1,6 +1,9 @@
 import { ApiProblem, PUBLICATION_ID_PATTERN, LECTURER_ID_PATTERN } from '@apihub/contracts';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { PublicationAdapter, type PublicationListRequest } from '../src/adapters/publication/publication.adapter.js';
+import {
+  PublicationAdapter,
+  type PublicationListRequest,
+} from '../src/adapters/publication/publication.adapter.js';
 import { Pseudonymizer } from '../src/adapters/pseudonym.js';
 import {
   DEFAULT_RESILIENCE,
@@ -50,7 +53,13 @@ function harness(source: StubSource, settings: ResilienceSettings = FAST): Harne
 }
 
 function request(overrides: Partial<PublicationListRequest> = {}): PublicationListRequest {
-  return { bounds: {}, pageSize: 20, requestId: 'req-uji-0001', deadline: Date.now() + 2_000, ...overrides };
+  return {
+    bounds: {},
+    pageSize: 20,
+    requestId: 'req-uji-0001',
+    deadline: Date.now() + 2_000,
+    ...overrides,
+  };
 }
 
 async function problemOf(promise: Promise<unknown>): Promise<ApiProblem> {
@@ -84,14 +93,20 @@ describe('PublicationAdapter', () => {
   });
 
   it('memetakan record sumber ke model kanonik dengan pseudonim dan membuang field baru (NT-04)', async () => {
-    source.handler = pagedHandler([sourceRecord({ id: 'P000001', units: ['TRIN'], extra: { nip_rahasia: '1987' } })]);
+    source.handler = pagedHandler([
+      sourceRecord({ id: 'P000001', units: ['TRIN'], extra: { nip_rahasia: '1987' } }),
+    ]);
     const page = await make().adapter.list(request());
     expect(page.records).toHaveLength(1);
     const record = page.records[0];
     expect(record?.publication_id).toMatch(PUBLICATION_ID_PATTERN);
     expect(record?.publication_type).toBe('journal_article');
     expect(record?.authors[0]?.lecturer_id).toMatch(LECTURER_ID_PATTERN);
-    expect(record?.authors[1]).toEqual({ display_name: 'A. Mitra', lecturer_id: null, is_internal: false });
+    expect(record?.authors[1]).toEqual({
+      display_name: 'A. Mitra',
+      lecturer_id: null,
+      is_internal: false,
+    });
     expect(record).not.toHaveProperty('nip_rahasia');
     expect(JSON.stringify(page)).not.toContain('P000001');
     expect(page.dataAsOf).toBe('2026-12-07T03:00:00Z');
@@ -102,7 +117,10 @@ describe('PublicationAdapter', () => {
     source.handler = pagedHandler([]);
     await make().adapter.list(
       request({
-        bounds: { organization_ids: { values: ['TRIN', 'TMS'] }, publication_year: { values: [2025], min: 2020, max: 2026 } },
+        bounds: {
+          organization_ids: { values: ['TRIN', 'TMS'] },
+          publication_year: { values: [2025], min: 2020, max: 2026 },
+        },
         type: 'conference_paper',
         updatedSince: '2026-01-01T00:00:00.000Z',
         after: 'P000010',
@@ -123,13 +141,17 @@ describe('PublicationAdapter', () => {
   });
 
   it('atribut batas yang tidak didukung gagal 500, tidak diabaikan', async () => {
-    const problem = await problemOf(make().adapter.list(request({ bounds: { indexing: { values: ['SINTA-1'] } } })));
+    const problem = await problemOf(
+      make().adapter.list(request({ bounds: { indexing: { values: ['SINTA-1'] } } })),
+    );
     expect(problem.code).toBe('INTERNAL_ERROR');
     expect(source.requests).toHaveLength(0);
   });
 
   it('record tidak valid dibuang dan dihitung; lebih dari 10% menjadi 502', async () => {
-    const valid = Array.from({ length: 10 }, (_, index) => sourceRecord({ id: `P00010${index}`, units: ['TRIN'] }));
+    const valid = Array.from({ length: 10 }, (_, index) =>
+      sourceRecord({ id: `P00010${index}`, units: ['TRIN'] }),
+    );
     source.handler = pagedHandler([...valid, { id: 'P000200', title: 42 }]);
     const created = make();
     const page = await created.adapter.list(request({ pageSize: 20 }));
@@ -201,7 +223,8 @@ describe('PublicationAdapter', () => {
     const first = await problemOf(created.adapter.list(request()));
     expect(first.code).toBe('UPSTREAM_UNAVAILABLE');
     expect(first.headers['Retry-After']).toBe('30');
-    for (let attempt = 0; attempt < 3; attempt += 1) await problemOf(created.adapter.list(request()));
+    for (let attempt = 0; attempt < 3; attempt += 1)
+      await problemOf(created.adapter.list(request()));
     expect(created.circuit).toContain('open');
     const open = await problemOf(created.adapter.list(request()));
     expect(open.code).toBe('UPSTREAM_UNAVAILABLE');

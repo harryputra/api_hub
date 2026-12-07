@@ -115,7 +115,10 @@ export function parseListPublicationsQuery(
   if (organizationParam !== undefined) {
     const codes = splitList(organizationParam);
     if (codes.length > MAX_ORGANIZATION_CODES) {
-      return invalid('organization_id', `Parameter organization_id maksimum ${MAX_ORGANIZATION_CODES} kode.`);
+      return invalid(
+        'organization_id',
+        `Parameter organization_id maksimum ${MAX_ORGANIZATION_CODES} kode.`,
+      );
     }
     if (!codes.every((code) => ORGANIZATION_CODE_PATTERN.test(code))) {
       return invalid('organization_id', 'Kode organisasi tidak sesuai format.');
@@ -155,7 +158,10 @@ export function parseListPublicationsQuery(
   if (updatedParam !== undefined) {
     const parsed = z.iso.datetime().safeParse(updatedParam);
     if (updatedParam.length > MAX_DATETIME_LENGTH || !parsed.success) {
-      return invalid('updated_since', 'Parameter updated_since harus waktu ISO 8601 UTC berakhiran Z.');
+      return invalid(
+        'updated_since',
+        'Parameter updated_since harus waktu ISO 8601 UTC berakhiran Z.',
+      );
     }
     const instant = new Date(updatedParam);
     if (instant.getTime() > now.getTime()) {

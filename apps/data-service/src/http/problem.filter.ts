@@ -8,7 +8,8 @@ function toApiProblem(exception: unknown): ApiProblem {
   if (exception instanceof HttpException) {
     const status = exception.getStatus();
     if (status === 404 || status === 405) return new ApiProblem('NOT_FOUND', { cause: exception });
-    if (status >= 400 && status < 500) return new ApiProblem('INVALID_PARAMETER', { cause: exception });
+    if (status >= 400 && status < 500)
+      return new ApiProblem('INVALID_PARAMETER', { cause: exception });
   }
   return new ApiProblem('INTERNAL_ERROR', { cause: exception });
 }

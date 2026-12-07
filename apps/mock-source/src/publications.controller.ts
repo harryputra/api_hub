@@ -1,7 +1,12 @@
 import { BadRequestException, Controller, Get, Inject, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { Dataset } from './dataset.js';
-import { parseSourceQuery, querySource, SourceQueryError, type SourcePage } from './source-query.js';
+import {
+  parseSourceQuery,
+  querySource,
+  SourceQueryError,
+  type SourcePage,
+} from './source-query.js';
 
 export const DATASET = Symbol('DATASET');
 

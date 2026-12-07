@@ -54,7 +54,9 @@ export class CursorCodec {
     decipher.setAAD(Buffer.from(binding, 'utf8'));
     decipher.setAuthTag(tag);
     try {
-      return Buffer.concat([decipher.update(sealed.subarray(IV_BYTES)), decipher.final()]).toString('utf8');
+      return Buffer.concat([decipher.update(sealed.subarray(IV_BYTES)), decipher.final()]).toString(
+        'utf8',
+      );
     } catch {
       // Tag tidak cocok: kursor diubah, kunci lain, atau binding lain. Dicoba dengan kunci berikutnya.
       return null;
@@ -70,7 +72,12 @@ export class CursorCodec {
     }
     if (typeof parsed !== 'object' || parsed === null) return null;
     const { v, k } = parsed as { v?: unknown; k?: unknown };
-    if (v !== FORMAT_VERSION || typeof k !== 'string' || k.length === 0 || k.length > MAX_SORT_KEY_LENGTH) {
+    if (
+      v !== FORMAT_VERSION ||
+      typeof k !== 'string' ||
+      k.length === 0 ||
+      k.length > MAX_SORT_KEY_LENGTH
+    ) {
       return null;
     }
     return k;

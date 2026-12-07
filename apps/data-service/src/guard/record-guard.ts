@@ -1,4 +1,10 @@
-import { SECURITY_STREAM, SECURITY_STREAM_MAXLEN, projectRecord, recordSatisfies, type Constraint } from '@apihub/policy';
+import {
+  SECURITY_STREAM,
+  SECURITY_STREAM_MAXLEN,
+  projectRecord,
+  recordSatisfies,
+  type Constraint,
+} from '@apihub/policy';
 import type { Redis } from 'ioredis';
 
 /** Event keamanan dikirim satu per satu ke `apihub:security:v1` (SDD §5.1 modul usage). */
@@ -24,7 +30,17 @@ export class RedisSecurityEventSink implements SecurityEventSink {
 
   emit(event: SecurityEvent): void {
     this.redis
-      .xadd(SECURITY_STREAM, 'MAXLEN', '~', SECURITY_STREAM_MAXLEN, '*', 'type', event.type, 'payload', JSON.stringify(event))
+      .xadd(
+        SECURITY_STREAM,
+        'MAXLEN',
+        '~',
+        SECURITY_STREAM_MAXLEN,
+        '*',
+        'type',
+        event.type,
+        'payload',
+        JSON.stringify(event),
+      )
       .catch(() => this.onFailure());
   }
 }

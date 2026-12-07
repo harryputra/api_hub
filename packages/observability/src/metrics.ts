@@ -64,7 +64,11 @@ export function httpMetricsMiddleware(metrics: HttpMetrics) {
 /**
  * Server metrik di port internal terpisah: `/metrics` tidak pernah dirutekan gateway (SDD §7.2).
  */
-export function startMetricsServer(registry: Registry, port: number, host: string): Promise<Server> {
+export function startMetricsServer(
+  registry: Registry,
+  port: number,
+  host: string,
+): Promise<Server> {
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     if (req.method === 'GET' && req.url === '/metrics') {
       registry

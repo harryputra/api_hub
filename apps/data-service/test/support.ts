@@ -92,7 +92,10 @@ export class MemoryQuotaCounter implements QuotaCounter {
     const dayKey = `${clientId}:d:${day}`;
     this.counts.set(minuteKey, (this.counts.get(minuteKey) ?? 0) + 1);
     this.counts.set(dayKey, (this.counts.get(dayKey) ?? 0) + 1);
-    return Promise.resolve({ minute: this.counts.get(minuteKey) ?? 0, day: this.counts.get(dayKey) ?? 0 });
+    return Promise.resolve({
+      minute: this.counts.get(minuteKey) ?? 0,
+      day: this.counts.get(dayKey) ?? 0,
+    });
   }
 }
 
@@ -105,7 +108,10 @@ export class MemorySecurityEvents implements SecurityEventSink {
 
 export interface TestKeys {
   readonly source: TokenKeySource;
-  sign(claims?: JWTPayload, options?: { lifetimeSeconds?: number; issuedAt?: number; omit?: string[] }): Promise<string>;
+  sign(
+    claims?: JWTPayload,
+    options?: { lifetimeSeconds?: number; issuedAt?: number; omit?: string[] },
+  ): Promise<string>;
 }
 
 export async function createTestKeys(): Promise<TestKeys> {
@@ -131,7 +137,9 @@ export async function createTestKeys(): Promise<TestKeys> {
         ...claims,
       };
       for (const claim of options.omit ?? []) delete payload[claim];
-      return new SignJWT(payload).setProtectedHeader({ alg: 'RS256', kid: 'test-key', typ: 'JWT' }).sign(privateKey);
+      return new SignJWT(payload)
+        .setProtectedHeader({ alg: 'RS256', kid: 'test-key', typ: 'JWT' })
+        .sign(privateKey);
     },
   };
 }
@@ -211,7 +219,10 @@ export async function startStubSource(handler: SourceHandler): Promise<StubSourc
   });
 }
 
-export function testConfig(sourceUrl: string, overrides: Partial<DataServiceConfig> = {}): DataServiceConfig {
+export function testConfig(
+  sourceUrl: string,
+  overrides: Partial<DataServiceConfig> = {},
+): DataServiceConfig {
   return {
     PORT: 0,
     HOST: '127.0.0.1',

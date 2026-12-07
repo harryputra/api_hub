@@ -99,7 +99,9 @@ describe('compileClientPolicy', () => {
   });
 
   it('menolak input yang menghasilkan snapshot tidak valid', () => {
-    expect(() => compileClientPolicy(input({ applicationId: 'bukan-uuid' }))).toThrow(PolicyCompileError);
+    expect(() => compileClientPolicy(input({ applicationId: 'bukan-uuid' }))).toThrow(
+      PolicyCompileError,
+    );
   });
 });
 

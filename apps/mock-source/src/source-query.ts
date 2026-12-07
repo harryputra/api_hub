@@ -94,7 +94,8 @@ export function parseSourceQuery(raw: Readonly<Record<string, unknown>>): Source
   }
   if (years !== undefined) {
     const values = years.split(',');
-    if (values.length > 200) throw new SourceQueryError('years', 'Parameter years terlalu panjang.');
+    if (values.length > 200)
+      throw new SourceQueryError('years', 'Parameter years terlalu panjang.');
     query.years = new Set(values.map((value) => year('years', value)));
   }
   if (yearMin !== undefined) query.yearMin = year('year_min', yearMin);
@@ -111,7 +112,8 @@ export function parseSourceQuery(raw: Readonly<Record<string, unknown>>): Source
     query.updatedSince = parsed;
   }
   if (after !== undefined) {
-    if (!ID_PATTERN.test(after)) throw new SourceQueryError('after', 'Parameter after tidak valid.');
+    if (!ID_PATTERN.test(after))
+      throw new SourceQueryError('after', 'Parameter after tidak valid.');
     query.after = after;
   }
   if (limit !== undefined) {

@@ -41,7 +41,11 @@ export type AccessDenialReason =
 
 export type AccessDecision =
   | { readonly allowed: true; readonly grant: GrantPolicy; readonly resource: ResourcePolicy }
-  | { readonly allowed: false; readonly code: AccessDenialCode; readonly reason: AccessDenialReason };
+  | {
+      readonly allowed: false;
+      readonly code: AccessDenialCode;
+      readonly reason: AccessDenialReason;
+    };
 
 function deny(code: AccessDenialCode, reason: AccessDenialReason): AccessDecision {
   return { allowed: false, code, reason };

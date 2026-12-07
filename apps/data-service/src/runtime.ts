@@ -44,7 +44,10 @@ export function createRuntime(
     enableOfflineQueue: false,
   });
   // Koneksi berlangganan terpisah: mode SUBSCRIBE tidak dapat menjalankan perintah lain.
-  const subscriber = new Redis(config.REDIS_URL, { ...base, connectionName: 'data-service-invalidation' });
+  const subscriber = new Redis(config.REDIS_URL, {
+    ...base,
+    connectionName: 'data-service-invalidation',
+  });
   redis.on('error', throttledErrorLogger(logger, 'command'));
   subscriber.on('error', throttledErrorLogger(logger, 'subscriber'));
 
@@ -53,9 +56,7 @@ export function createRuntime(
     policyStore: new RedisPolicyStore(redis),
     quotaCounter: new RedisQuotaCounter(redis),
     securityEvents: new RedisSecurityEventSink(redis, () => metrics.securityEventFailures.inc()),
-    readiness: [
-      { name: 'redis', check: async () => (await redis.ping()) === 'PONG' },
-    ],
+    readiness: [{ name: 'redis', check: async () => (await redis.ping()) === 'PONG' }],
     onInvalidation(handler) {
       subscriber.on('message', (channel: string, message: string) => {
         if (channel === POLICY_INVALIDATE_CHANNEL) handler(message.slice(0, 256));
@@ -63,7 +64,10 @@ export function createRuntime(
       // Pesan yang terbit selama koneksi putus tidak pernah diterima: kosongkan L1 saat tersambung lagi.
       subscriber.on('ready', () => handler(INVALIDATE_ALL));
       subscriber.subscribe(POLICY_INVALIDATE_CHANNEL).catch((error: unknown) => {
-        logger.error({ error: error instanceof Error ? error.message : String(error) }, 'gagal berlangganan invalidasi');
+        logger.error(
+          { error: error instanceof Error ? error.message : String(error) },
+          'gagal berlangganan invalidasi',
+        );
       });
     },
     async close() {

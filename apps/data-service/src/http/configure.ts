@@ -19,7 +19,11 @@ function securityHeaders(_req: Request, res: Response, next: NextFunction): void
 }
 
 /** Dipakai `main.ts` dan uji agar perilaku HTTP sama persis. */
-export function configureHttp(app: NestExpressApplication, metrics: HttpMetrics, problemTypeBaseUrl: string): void {
+export function configureHttp(
+  app: NestExpressApplication,
+  metrics: HttpMetrics,
+  problemTypeBaseUrl: string,
+): void {
   app.set('x-powered-by', false);
   app.set('etag', false);
   app.use(securityHeaders);

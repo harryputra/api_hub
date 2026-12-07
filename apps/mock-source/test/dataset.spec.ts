@@ -25,7 +25,9 @@ describe('generateDataset', () => {
 
   it('memuat kasus tepi: penulis luar, lintas unit, field kosong, penulis banyak', () => {
     const { publications } = dataset;
-    expect(publications.some((p) => p.authors.some((author) => author.lecturer_id === null))).toBe(true);
+    expect(publications.some((p) => p.authors.some((author) => author.lecturer_id === null))).toBe(
+      true,
+    );
     expect(publications.some((p) => p.units.length > 1)).toBe(true);
     expect(publications.some((p) => p.venue === null)).toBe(true);
     expect(publications.some((p) => p.doi === null)).toBe(true);
@@ -39,7 +41,9 @@ describe('generateDataset', () => {
       expect(publication.units.length).toBeGreaterThan(0);
       expect(publication.year).toBeGreaterThanOrEqual(2015);
       expect(publication.year).toBeLessThanOrEqual(2026);
-      expect(Date.parse(publication.updated_at)).toBeGreaterThanOrEqual(Date.UTC(publication.year, 0, 1));
+      expect(Date.parse(publication.updated_at)).toBeGreaterThanOrEqual(
+        Date.UTC(publication.year, 0, 1),
+      );
       expect(publication.updated_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
     }
   });

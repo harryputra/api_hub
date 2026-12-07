@@ -2,7 +2,13 @@ import type { AddressInfo } from 'node:net';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { createHttpMetrics, httpMetricsMiddleware, routeLabel, setProblemCode, startMetricsServer } from '../src/index.js';
+import {
+  createHttpMetrics,
+  httpMetricsMiddleware,
+  routeLabel,
+  setProblemCode,
+  startMetricsServer,
+} from '../src/index.js';
 
 describe('metrik HTTP', () => {
   it('memakai pola rute, bukan URL mentah', () => {
@@ -14,8 +20,15 @@ describe('metrik HTTP', () => {
 
   it('mencatat status dan kode galat saat respons selesai', async () => {
     const metrics = createHttpMetrics('uji');
-    const res = Object.assign(new EventEmitter(), { statusCode: 403, locals: {} }) as unknown as ServerResponse;
-    const req = { method: 'GET', baseUrl: '', route: { path: '/api/v1/publications' } } as unknown as IncomingMessage;
+    const res = Object.assign(new EventEmitter(), {
+      statusCode: 403,
+      locals: {},
+    }) as unknown as ServerResponse;
+    const req = {
+      method: 'GET',
+      baseUrl: '',
+      route: { path: '/api/v1/publications' },
+    } as unknown as IncomingMessage;
     let called = false;
     httpMetricsMiddleware(metrics)(req, res, () => {
       called = true;

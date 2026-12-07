@@ -33,9 +33,9 @@ describe('bootstrapGrantRequestSchema', () => {
   });
 
   it('menolak anggota body yang tidak dikenal', () => {
-    expect(bootstrapGrantRequestSchema.safeParse({ ...validBody, role: 'platform_admin' }).success).toBe(
-      false,
-    );
+    expect(
+      bootstrapGrantRequestSchema.safeParse({ ...validBody, role: 'platform_admin' }).success,
+    ).toBe(false);
   });
 
   it('menolak masa grant lebih dari 12 bulan', () => {
@@ -55,8 +55,12 @@ describe('bootstrapGrantRequestSchema', () => {
   });
 
   it('menolak resource kosong dan alasan terlalu pendek', () => {
-    expect(bootstrapGrantRequestSchema.safeParse({ ...validBody, resources: {} }).success).toBe(false);
-    expect(bootstrapGrantRequestSchema.safeParse({ ...validBody, reason: 'pendek' }).success).toBe(false);
+    expect(bootstrapGrantRequestSchema.safeParse({ ...validBody, resources: {} }).success).toBe(
+      false,
+    );
+    expect(bootstrapGrantRequestSchema.safeParse({ ...validBody, reason: 'pendek' }).success).toBe(
+      false,
+    );
   });
 
   it('menolak operand larik lebih dari 100 nilai', () => {
@@ -77,7 +81,9 @@ describe('bootstrapGrantRequestSchema', () => {
 describe('grantActionRequestSchema', () => {
   it('mewajibkan alasan minimal 10 karakter', () => {
     expect(grantActionRequestSchema.safeParse({ reason: 'insiden' }).success).toBe(false);
-    expect(grantActionRequestSchema.safeParse({ reason: 'Insiden keamanan #12' }).success).toBe(true);
+    expect(grantActionRequestSchema.safeParse({ reason: 'Insiden keamanan #12' }).success).toBe(
+      true,
+    );
   });
 });
 

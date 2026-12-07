@@ -15,7 +15,12 @@ const SYNTHETIC_TOKEN = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJyYWhhc2lhIn0.c2lnbmF0dX
 function captureStream(lines: string[]): Writable {
   return new Writable({
     write(chunk: Buffer, _encoding, callback) {
-      lines.push(...chunk.toString('utf8').split('\n').filter((line) => line.length > 0));
+      lines.push(
+        ...chunk
+          .toString('utf8')
+          .split('\n')
+          .filter((line) => line.length > 0),
+      );
       callback();
     },
   });
@@ -69,11 +74,15 @@ async function waitFor(lines: string[]): Promise<void> {
 describe('log akses', () => {
   it('tidak pernah memuat token, cookie, maupun nilai parameter kueri (NT-04)', async () => {
     const lines: string[] = [];
-    const result = await call(lines, `/api/v1/publications?cursor=${SYNTHETIC_TOKEN}&fields=title`, {
-      Authorization: `Bearer ${SYNTHETIC_TOKEN}`,
-      Cookie: `session=${SYNTHETIC_TOKEN}`,
-      'X-Request-ID': 'req-from-gateway-0001',
-    });
+    const result = await call(
+      lines,
+      `/api/v1/publications?cursor=${SYNTHETIC_TOKEN}&fields=title`,
+      {
+        Authorization: `Bearer ${SYNTHETIC_TOKEN}`,
+        Cookie: `session=${SYNTHETIC_TOKEN}`,
+        'X-Request-ID': 'req-from-gateway-0001',
+      },
+    );
     await waitFor(lines);
     expect(result.status).toBe(403);
     expect(result.requestId).toBe('req-from-gateway-0001');
@@ -111,7 +120,10 @@ describe('log akses', () => {
 describe('createLogger', () => {
   it('menyensor kunci rahasia yang tidak sengaja dicatat', () => {
     const lines: string[] = [];
-    const logger = createLogger({ service: 'uji', version: '0', level: 'info' }, captureStream(lines));
+    const logger = createLogger(
+      { service: 'uji', version: '0', level: 'info' },
+      captureStream(lines),
+    );
     logger.info({ payload: { client_secret: 'rahasia-sekali', password: 'p4ss' } }, 'uji redaksi');
     logger.flush();
     const output = lines.join('\n');

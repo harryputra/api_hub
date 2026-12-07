@@ -1,6 +1,10 @@
 import { ApiProblem } from '@apihub/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PolicyResolver, PolicyUnavailableError, type PolicyLookupResult } from '../src/policy/policy-resolver.js';
+import {
+  PolicyResolver,
+  PolicyUnavailableError,
+  type PolicyLookupResult,
+} from '../src/policy/policy-resolver.js';
 import { CLIENT_ID, clientPolicy, MemoryPolicyStore } from './support.js';
 
 const T0 = Date.parse('2026-12-08T00:00:00Z');
@@ -61,7 +65,9 @@ describe('PolicyResolver (ADR-003)', () => {
 
   it('heartbeat berhenti (control plane mati): tetap melayani sampai 15 menit lalu 503 (RS-02)', async () => {
     expect((await resolver.resolve(CLIENT_ID, T0 + 13 * 60_000)).kind).toBe('policy');
-    expect(await unavailableReason(resolver.resolve(CLIENT_ID, T0 + 14 * 60_000 + 1))).toBe('meta_stale');
+    expect(await unavailableReason(resolver.resolve(CLIENT_ID, T0 + 14 * 60_000 + 1))).toBe(
+      'meta_stale',
+    );
   });
 
   it('daftar tolak darurat menghasilkan CLIENT_DISABLED dan disegarkan tiap 5 detik', async () => {
@@ -91,7 +97,9 @@ describe('PolicyResolver (ADR-003)', () => {
     expect((await resolver.resolve(CLIENT_ID, T0 + 20_000)).kind).toBe('policy');
     expect((await resolver.resolve(CLIENT_ID, T0 + 30_000)).kind).toBe('policy');
     expect(observed).toContain('stale_fallback');
-    expect(await unavailableReason(resolver.resolve(CLIENT_ID, T0 + 30_001))).toBe('redis_unreachable');
+    expect(await unavailableReason(resolver.resolve(CLIENT_ID, T0 + 30_001))).toBe(
+      'redis_unreachable',
+    );
   });
 
   it('Redis gagal tanpa L1 langsung 503', async () => {
@@ -137,7 +145,11 @@ describe('PolicyResolver (ADR-003)', () => {
   });
 
   it('request serentak berbagi satu pembacaan Redis', async () => {
-    await Promise.all([resolver.resolve(CLIENT_ID, T0), resolver.resolve(CLIENT_ID, T0), resolver.resolve(CLIENT_ID, T0)]);
+    await Promise.all([
+      resolver.resolve(CLIENT_ID, T0),
+      resolver.resolve(CLIENT_ID, T0),
+      resolver.resolve(CLIENT_ID, T0),
+    ]);
     expect(store.snapshotReads).toBe(1);
     expect(store.globalReads).toBe(1);
   });

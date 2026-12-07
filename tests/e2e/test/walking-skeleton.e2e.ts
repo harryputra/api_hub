@@ -1,11 +1,23 @@
 import { createHash } from 'node:crypto';
-import { MANAGEMENT_PREFIX, PUBLICATION_ID_PATTERN, type BootstrapGrantResponse } from '@apihub/contracts';
+import {
+  MANAGEMENT_PREFIX,
+  PUBLICATION_ID_PATTERN,
+  type BootstrapGrantResponse,
+} from '@apihub/contracts';
 import { POLICY_DENYLIST_KEY, POLICY_INVALIDATE_CHANNEL } from '@apihub/policy';
 import { Redis } from 'ioredis';
 import { SignJWT, decodeJwt } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadE2eEnv } from '../src/env.js';
-import { bearer, clientToken, expectProblem, jsonPost, send, sleep, type HttpResult } from '../src/http.js';
+import {
+  bearer,
+  clientToken,
+  expectProblem,
+  jsonPost,
+  send,
+  sleep,
+  type HttpResult,
+} from '../src/http.js';
 
 /**
  * Uji R0 (SDD §12.3, §13.5) terhadap stack Compose `ci`. Berurutan: setiap blok memakai grant
@@ -15,12 +27,20 @@ import { bearer, clientToken, expectProblem, jsonPost, send, sleep, type HttpRes
 const env = loadE2eEnv();
 const PATH = '/api/v1/publications';
 const CONSUMER = 'e2e-consumer-production';
-const ENTITLED_FIELDS = ['organization_ids', 'publication_id', 'publication_type', 'publication_year', 'title', 'updated_at'];
+const ENTITLED_FIELDS = [
+  'organization_ids',
+  'publication_id',
+  'publication_type',
+  'publication_year',
+  'title',
+  'updated_at',
+];
 const REVOCATION_SLO_MS = 60_000;
 
 const gateway = (path: string, init?: RequestInit) => send(`${env.gatewayUrl}${path}`, init);
 const direct = (path: string, init?: RequestInit) => send(`${env.dataServiceUrl}${path}`, init);
-const management = (path: string, init?: RequestInit) => send(`${env.managementUrl}${MANAGEMENT_PREFIX}${path}`, init);
+const management = (path: string, init?: RequestInit) =>
+  send(`${env.managementUrl}${MANAGEMENT_PREFIX}${path}`, init);
 
 function bootstrapRequest(reason: string) {
   return {
@@ -46,7 +66,11 @@ function bootstrapRequest(reason: string) {
 }
 
 /** Menunggu sampai panggilan memberi status yang diharapkan; mengembalikan lama tunggu (ms). */
-async function waitForStatus(call: () => Promise<HttpResult>, status: number, timeoutMs: number): Promise<number> {
+async function waitForStatus(
+  call: () => Promise<HttpResult>,
+  status: number,
+  timeoutMs: number,
+): Promise<number> {
   const started = Date.now();
   let last: HttpResult | undefined;
   while (Date.now() - started < timeoutMs) {
@@ -54,7 +78,9 @@ async function waitForStatus(call: () => Promise<HttpResult>, status: number, ti
     if (last.status === status) return Date.now() - started;
     await sleep(250);
   }
-  throw new Error(`Status ${status} tidak tercapai dalam ${timeoutMs} ms (terakhir ${last?.status}).`);
+  throw new Error(
+    `Status ${status} tidak tercapai dalam ${timeoutMs} ms (terakhir ${last?.status}).`,
+  );
 }
 
 function base64url(value: object): string {
@@ -69,22 +95,39 @@ describe('Walking Skeleton R0', () => {
   const read = (path = PATH, token = consumerToken) => gateway(path, bearer(token));
 
   async function bootstrap(reason: string): Promise<BootstrapGrantResponse> {
-    const result = await management('/admin/bootstrap-grants', jsonPost(adminToken, bootstrapRequest(reason)));
+    const result = await management(
+      '/admin/bootstrap-grants',
+      jsonPost(adminToken, bootstrapRequest(reason)),
+    );
     expect(result.status, result.text.slice(0, 400)).toBe(201);
     return result.body as BootstrapGrantResponse;
   }
 
-  async function grantAction(action: 'suspend' | 'resume' | 'revoke', id: string): Promise<HttpResult> {
-    return management(`/grants/${id}/${action}`, jsonPost(adminToken, { reason: `Uji E2E: ${action} grant konsumen.` }));
+  async function grantAction(
+    action: 'suspend' | 'resume' | 'revoke',
+    id: string,
+  ): Promise<HttpResult> {
+    return management(
+      `/grants/${id}/${action}`,
+      jsonPost(adminToken, { reason: `Uji E2E: ${action} grant konsumen.` }),
+    );
   }
 
   beforeAll(async () => {
-    redis = new Redis(env.redisUrl, { username: env.redisUsername, password: env.redisPassword, maxRetriesPerRequest: 1 });
+    redis = new Redis(env.redisUrl, {
+      username: env.redisUsername,
+      password: env.redisPassword,
+      maxRetriesPerRequest: 1,
+    });
     adminToken = await clientToken(env.portalTokenUrl, 'apihub-e2e', env.adminSecret);
     consumerToken = await clientToken(env.tokenUrl, CONSUMER, env.consumerSecret);
     const created = await bootstrap('Grant uji E2E-01 sampai NT-07 untuk R0.');
     grantId = created.grant.id;
-    expect(created.grant).toMatchObject({ status: 'active', keycloak_client_id: CONSUMER, environment: 'production' });
+    expect(created.grant).toMatchObject({
+      status: 'active',
+      keycloak_client_id: CONSUMER,
+      environment: 'production',
+    });
     await waitForStatus(() => read(), 200, 30_000);
   });
 
@@ -96,14 +139,21 @@ describe('Walking Skeleton R0', () => {
 
   describe('E2E-01 dan NT-04 dasar', () => {
     it('200 lewat gateway dengan amplop standar, X-Request-ID, RateLimit-*, dan hanya field ter-entitle', async () => {
-      const result = await gateway(`${PATH}?page_size=5`, bearer(consumerToken, { 'X-Request-ID': 'e2e-01-korelasi-0001' }));
+      const result = await gateway(
+        `${PATH}?page_size=5`,
+        bearer(consumerToken, { 'X-Request-ID': 'e2e-01-korelasi-0001' }),
+      );
       expect(result.status, result.text.slice(0, 300)).toBe(200);
       expect(result.headers.get('x-request-id')).toBe('e2e-01-korelasi-0001');
       expect(result.headers.get('ratelimit-limit')).toMatch(/^\d+$/);
       expect(result.headers.get('ratelimit-remaining')).toMatch(/^\d+$/);
       expect(result.headers.get('ratelimit-reset')).toMatch(/^\d+$/);
       expect(result.headers.get('cache-control')).toBe('no-store');
-      const body = result.body as { data: Record<string, unknown>[]; meta: Record<string, unknown>; request_id: string };
+      const body = result.body as {
+        data: Record<string, unknown>[];
+        meta: Record<string, unknown>;
+        request_id: string;
+      };
       expect(body.request_id).toBe('e2e-01-korelasi-0001');
       expect(body.meta).toMatchObject({ page_size: 5, next_cursor: expect.any(String) });
       expect(body.data.length).toBeGreaterThan(0);
@@ -115,11 +165,22 @@ describe('Walking Skeleton R0', () => {
     });
 
     it('kursor menelusuri halaman berikutnya tanpa duplikat dan tetap dalam batas grant', async () => {
-      const first = (await read(`${PATH}?page_size=50`)).body as { data: { publication_id: string }[]; meta: { next_cursor: string } };
-      const second = await read(`${PATH}?page_size=50&cursor=${encodeURIComponent(first.meta.next_cursor)}`);
+      const first = (await read(`${PATH}?page_size=50`)).body as {
+        data: { publication_id: string }[];
+        meta: { next_cursor: string };
+      };
+      const second = await read(
+        `${PATH}?page_size=50&cursor=${encodeURIComponent(first.meta.next_cursor)}`,
+      );
       expect(second.status).toBe(200);
-      const ids = (second.body as { data: { publication_id: string; organization_ids: string[] }[] }).data;
-      expect(ids.some((record) => first.data.some((seen) => seen.publication_id === record.publication_id))).toBe(false);
+      const ids = (
+        second.body as { data: { publication_id: string; organization_ids: string[] }[] }
+      ).data;
+      expect(
+        ids.some((record) =>
+          first.data.some((seen) => seen.publication_id === record.publication_id),
+        ),
+      ).toBe(false);
       expect(ids.every((record) => record.organization_ids.includes('TRIN'))).toBe(true);
     });
 
@@ -140,7 +201,11 @@ describe('Walking Skeleton R0', () => {
       ['page_size >100', `${PATH}?page_size=101`, 'INVALID_PARAMETER'],
       ['year_from > year_to', `${PATH}?year_from=2026&year_to=2020`, 'INVALID_PARAMETER'],
       ['string terlalu panjang', `${PATH}?organization_id=${'A'.repeat(40)}`, 'INVALID_PARAMETER'],
-      ['kursor diubah', `${PATH}?cursor=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB`, 'INVALID_CURSOR'],
+      [
+        'kursor diubah',
+        `${PATH}?cursor=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB`,
+        'INVALID_CURSOR',
+      ],
     ])('%s menjadi 400', async (_name, path, code) => {
       const result = await read(path);
       expectProblem(result, 400, code);
@@ -161,7 +226,9 @@ describe('Walking Skeleton R0', () => {
     });
 
     it('audience lain (client tanpa audience api-hub-data)', async () => {
-      await expectRejected(await clientToken(env.tokenUrl, 'e2e-noaudience-production', env.consumerSecret));
+      await expectRejected(
+        await clientToken(env.tokenUrl, 'e2e-noaudience-production', env.consumerSecret),
+      );
     });
 
     it('umur token >900 detik', async () => {
@@ -188,7 +255,9 @@ describe('Walking Skeleton R0', () => {
 
     it('NT-06: token realm portal ke data plane, token data plane ke Management API', async () => {
       await expectRejected(adminToken);
-      expect((await management('/admin/bootstrap-grants', jsonPost(consumerToken, {}))).status).toBe(401);
+      expect(
+        (await management('/admin/bootstrap-grants', jsonPost(consumerToken, {}))).status,
+      ).toBe(401);
     });
   });
 
@@ -230,9 +299,13 @@ describe('Walking Skeleton R0', () => {
       const revoked = await grantAction('revoke', grantId);
       expect(revoked.status, revoked.text.slice(0, 300)).toBe(200);
       const elapsed = await waitForStatus(() => read(), 403, REVOCATION_SLO_MS);
-      console.info(`[E2E-02] waktu efektif pencabutan: ${elapsed} ms (SLO ${REVOCATION_SLO_MS} ms)`);
+      console.info(
+        `[E2E-02] waktu efektif pencabutan: ${elapsed} ms (SLO ${REVOCATION_SLO_MS} ms)`,
+      );
       expect(elapsed).toBeLessThanOrEqual(REVOCATION_SLO_MS);
-      expect(((await read()).body as { code: string }).code).toMatch(/^(NO_ACTIVE_GRANT|GRANT_INACTIVE)$/);
+      expect(((await read()).body as { code: string }).code).toMatch(
+        /^(NO_ACTIVE_GRANT|GRANT_INACTIVE)$/,
+      );
     });
   });
 
@@ -253,7 +326,12 @@ describe('Walking Skeleton R0', () => {
     it('sumber lambat menjadi 504 UPSTREAM_TIMEOUT', async () => {
       const added = await send(`${proxy()}/toxics`, {
         method: 'POST',
-        body: JSON.stringify({ name: 'lambat', type: 'latency', stream: 'downstream', attributes: { latency: 4_500 } }),
+        body: JSON.stringify({
+          name: 'lambat',
+          type: 'latency',
+          stream: 'downstream',
+          attributes: { latency: 4_500 },
+        }),
       });
       expect(added.status).toBe(200);
       expectProblem(await read(), 504, 'UPSTREAM_TIMEOUT');
@@ -261,7 +339,9 @@ describe('Walking Skeleton R0', () => {
     });
 
     it('sumber mati menjadi 503 UPSTREAM_UNAVAILABLE dengan Retry-After, lalu circuit terbuka', async () => {
-      expect((await send(proxy(), { method: 'POST', body: JSON.stringify({ enabled: false }) })).status).toBe(200);
+      expect(
+        (await send(proxy(), { method: 'POST', body: JSON.stringify({ enabled: false }) })).status,
+      ).toBe(200);
       const first = await read();
       expectProblem(first, 503, 'UPSTREAM_UNAVAILABLE');
       expect(first.headers.get('retry-after')).toMatch(/^\d+$/);

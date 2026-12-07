@@ -8,5 +8,8 @@ export const DATA_ENDPOINT_METADATA = 'apihub:data-endpoint';
  * diambil dari katalog `DATA_ENDPOINTS`, sehingga rute tidak bisa terpisah dari perlindungannya.
  */
 export function DataEndpoint(operationId: DataOperationId): MethodDecorator {
-  return applyDecorators(Get(DATA_ENDPOINTS[operationId].path), SetMetadata(DATA_ENDPOINT_METADATA, operationId));
+  return applyDecorators(
+    Get(DATA_ENDPOINTS[operationId].path),
+    SetMetadata(DATA_ENDPOINT_METADATA, operationId),
+  );
 }

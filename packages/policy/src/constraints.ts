@@ -48,7 +48,10 @@ function asList(constraint: Constraint): readonly Scalar[] {
   return constraint.value as readonly Scalar[];
 }
 
-function intersectValues(current: readonly Scalar[] | undefined, next: readonly Scalar[]): Scalar[] {
+function intersectValues(
+  current: readonly Scalar[] | undefined,
+  next: readonly Scalar[],
+): Scalar[] {
   const unique = [...new Set(next)];
   return current === undefined ? unique : unique.filter((value) => current.includes(value));
 }
@@ -64,7 +67,9 @@ function withinRange(value: Scalar, bounds: { min?: Scalar; max?: Scalar }): boo
  * digabung dengan AND. Untuk atribut larik, irisan himpunan nilai bersifat konservatif: tidak
  * pernah melonggarkan batas grant. Irisan kosong ditandai `empty` agar sumber tidak dipanggil.
  */
-export function intersectConstraints(...groups: readonly (readonly Constraint[])[]): EffectiveFilter {
+export function intersectConstraints(
+  ...groups: readonly (readonly Constraint[])[]
+): EffectiveFilter {
   const accumulator = new Map<string, { values?: Scalar[]; min?: Scalar; max?: Scalar }>();
   for (const constraint of groups.flat()) {
     const bounds = accumulator.get(constraint.attribute) ?? {};
@@ -77,12 +82,14 @@ export function intersectConstraints(...groups: readonly (readonly Constraint[])
         break;
       case 'gte': {
         const value = asScalar(constraint);
-        bounds.min = bounds.min === undefined || compareScalars(value, bounds.min) > 0 ? value : bounds.min;
+        bounds.min =
+          bounds.min === undefined || compareScalars(value, bounds.min) > 0 ? value : bounds.min;
         break;
       }
       case 'lte': {
         const value = asScalar(constraint);
-        bounds.max = bounds.max === undefined || compareScalars(value, bounds.max) < 0 ? value : bounds.max;
+        bounds.max =
+          bounds.max === undefined || compareScalars(value, bounds.max) < 0 ? value : bounds.max;
         break;
       }
     }
@@ -91,7 +98,11 @@ export function intersectConstraints(...groups: readonly (readonly Constraint[])
 
   const result: Record<string, AttributeBounds> = {};
   for (const [attribute, bounds] of accumulator) {
-    if (bounds.min !== undefined && bounds.max !== undefined && compareScalars(bounds.min, bounds.max) > 0) {
+    if (
+      bounds.min !== undefined &&
+      bounds.max !== undefined &&
+      compareScalars(bounds.min, bounds.max) > 0
+    ) {
       return { empty: true };
     }
     if (bounds.values !== undefined) {
@@ -152,6 +163,8 @@ export function recordSatisfies(
     if (!Object.hasOwn(record, constraint.attribute)) return false;
     const actual = record[constraint.attribute];
     if (actual === null || actual === undefined) return false;
-    return Array.isArray(actual) ? arraySatisfies(actual, constraint) : scalarSatisfies(actual, constraint);
+    return Array.isArray(actual)
+      ? arraySatisfies(actual, constraint)
+      : scalarSatisfies(actual, constraint);
   });
 }

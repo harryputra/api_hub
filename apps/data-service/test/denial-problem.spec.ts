@@ -15,7 +15,9 @@ describe('denialProblem', () => {
     const fromToken = denialProblem('INSUFFICIENT_SCOPE', 'token_scope_missing', endpoint);
     expect(fromToken.detail).toBe('Token tidak memuat scope publication.records.read.');
     expect(fromToken.headers['WWW-Authenticate']).toContain('insufficient_scope');
-    expect(denialProblem('INSUFFICIENT_SCOPE', 'grant_scope_missing', endpoint).detail).toContain('Grant aplikasi');
+    expect(denialProblem('INSUFFICIENT_SCOPE', 'grant_scope_missing', endpoint).detail).toContain(
+      'Grant aplikasi',
+    );
   });
 
   it('kode lain memakai detail bawaan katalog', () => {

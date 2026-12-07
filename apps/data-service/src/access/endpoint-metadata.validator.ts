@@ -1,4 +1,9 @@
-import { DATA_ENDPOINTS, findProduct, findResource, type DataEndpointDefinition } from '@apihub/contracts';
+import {
+  DATA_ENDPOINTS,
+  findProduct,
+  findResource,
+  type DataEndpointDefinition,
+} from '@apihub/contracts';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { DiscoveryService, MetadataScanner } from '@nestjs/core';
 import { DATA_ENDPOINT_METADATA } from './data-endpoint.js';
@@ -17,12 +22,19 @@ function normalize(...parts: unknown[]): string {
 }
 
 /** Pemeriksaan definisi katalog untuk satu rute data; daftar kosong berarti lengkap. */
-export function endpointDefinitionProblems(endpoint: DataEndpointDefinition, path: string): string[] {
+export function endpointDefinitionProblems(
+  endpoint: DataEndpointDefinition,
+  path: string,
+): string[] {
   const problems: string[] = [];
-  if (endpoint.path !== path) problems.push(`${endpoint.operationId}: jalur ${path} beda dari katalog.`);
-  if (!findProduct(endpoint.product)) problems.push(`${endpoint.operationId}: produk tidak ada di katalog.`);
-  if (!findResource(endpoint.resource)) problems.push(`${endpoint.operationId}: resource tidak ada di katalog.`);
-  if (endpoint.requiredScopes.length === 0) problems.push(`${endpoint.operationId}: tanpa scope wajib.`);
+  if (endpoint.path !== path)
+    problems.push(`${endpoint.operationId}: jalur ${path} beda dari katalog.`);
+  if (!findProduct(endpoint.product))
+    problems.push(`${endpoint.operationId}: produk tidak ada di katalog.`);
+  if (!findResource(endpoint.resource))
+    problems.push(`${endpoint.operationId}: resource tidak ada di katalog.`);
+  if (endpoint.requiredScopes.length === 0)
+    problems.push(`${endpoint.operationId}: tanpa scope wajib.`);
   return problems;
 }
 
@@ -52,7 +64,9 @@ export class EndpointMetadataValidator implements OnModuleInit {
         const operationId = Reflect.getMetadata(DATA_ENDPOINT_METADATA, handler) as unknown;
         if (!`${path}/`.startsWith(DATA_PREFIX)) continue;
         const endpoint: DataEndpointDefinition | undefined =
-          typeof operationId === 'string' ? DATA_ENDPOINTS[operationId as keyof typeof DATA_ENDPOINTS] : undefined;
+          typeof operationId === 'string'
+            ? DATA_ENDPOINTS[operationId as keyof typeof DATA_ENDPOINTS]
+            : undefined;
         if (!endpoint) {
           problems.push(`${controller.name}.${name} (${path}) tanpa @DataEndpoint.`);
           continue;

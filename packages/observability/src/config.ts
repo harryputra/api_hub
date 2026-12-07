@@ -15,7 +15,10 @@ type Environment = Readonly<Record<string, string | undefined>>;
  * Untuk setiap kunci `X`, berkas yang ditunjuk `X_FILE` (Docker secret) diutamakan daripada `X`.
  * Pesan galat hanya menyebut nama kunci, tidak pernah nilainya.
  */
-export function loadConfig<T extends z.ZodObject>(schema: T, env: Environment = process.env): z.infer<T> {
+export function loadConfig<T extends z.ZodObject>(
+  schema: T,
+  env: Environment = process.env,
+): z.infer<T> {
   const source: Record<string, string | undefined> = {};
   for (const key of Object.keys(schema.shape)) {
     const filePath = env[`${key}_FILE`];

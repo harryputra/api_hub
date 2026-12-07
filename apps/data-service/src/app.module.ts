@@ -6,7 +6,11 @@ import { DataAccessService } from './access/access.service.js';
 import { EndpointMetadataValidator } from './access/endpoint-metadata.validator.js';
 import { PublicationAdapter } from './adapters/publication/publication.adapter.js';
 import { Pseudonymizer } from './adapters/pseudonym.js';
-import { ResilientSourceClient, type ResilienceSettings, DEFAULT_RESILIENCE } from './adapters/resilient-source.js';
+import {
+  ResilientSourceClient,
+  type ResilienceSettings,
+  DEFAULT_RESILIENCE,
+} from './adapters/resilient-source.js';
 import { TokenVerifier } from './auth/token-verifier.js';
 import type { DataServiceConfig } from './config.js';
 import type { DataServiceDependencies } from './dependencies.js';
@@ -19,7 +23,13 @@ import { PublicationsController } from './publications/publications.controller.j
 import { PublicationsService } from './publications/publications.service.js';
 import { CursorCodec } from './query/cursor.js';
 import { RateLimiter } from './quota/rate-limiter.js';
-import { CONFIG, METRICS, PUBLICATION_SOURCE, READINESS_PROBES, RUNTIME_RESOURCES } from './tokens.js';
+import {
+  CONFIG,
+  METRICS,
+  PUBLICATION_SOURCE,
+  READINESS_PROBES,
+  RUNTIME_RESOURCES,
+} from './tokens.js';
 
 export interface DataServiceModuleOptions {
   readonly config: DataServiceConfig;
@@ -56,15 +66,28 @@ export class AppModule {
         { provide: CONFIG, useValue: config },
         { provide: METRICS, useValue: metrics },
         { provide: RUNTIME_RESOURCES, useValue: dependencies },
-        { provide: READINESS_PROBES, useValue: [...dependencies.readiness, jwksProbe(dependencies)] },
+        {
+          provide: READINESS_PROBES,
+          useValue: [...dependencies.readiness, jwksProbe(dependencies)],
+        },
         { provide: PUBLICATION_SOURCE, useValue: publicationSource },
         {
           provide: TokenVerifier,
-          useValue: new TokenVerifier(dependencies.tokenKeys.getKey, config.TOKEN_ISSUER, config.TOKEN_AUDIENCE),
+          useValue: new TokenVerifier(
+            dependencies.tokenKeys.getKey,
+            config.TOKEN_ISSUER,
+            config.TOKEN_AUDIENCE,
+          ),
         },
-        { provide: PolicyResolver, useValue: new PolicyResolver(dependencies.policyStore, policyObserver(metrics)) },
+        {
+          provide: PolicyResolver,
+          useValue: new PolicyResolver(dependencies.policyStore, policyObserver(metrics)),
+        },
         { provide: RateLimiter, useValue: new RateLimiter(dependencies.quotaCounter) },
-        { provide: CursorCodec, useValue: new CursorCodec(config.CURSOR_HMAC_KEY, config.CURSOR_HMAC_KEY_PREVIOUS) },
+        {
+          provide: CursorCodec,
+          useValue: new CursorCodec(config.CURSOR_HMAC_KEY, config.CURSOR_HMAC_KEY_PREVIOUS),
+        },
         {
           provide: RecordGuard,
           useValue: new RecordGuard(dependencies.securityEvents, (resource, count) =>
