@@ -5,7 +5,13 @@
 
 ## Kondisi terkini
 
-- Fase: R0 Walking Skeleton di branch `feat/r0-walking-skeleton` (belum di-push, belum PR).
+- Fase: R0 Walking Skeleton di branch `feat/r0-walking-skeleton`, sudah di-push 2026-12-08 ke
+  `github.com/harryputra/api_hub` (publik). Remote belum punya `main`, jadi branch R0 menjadi
+  default branch GitHub; PR R0 belum dibuka.
+- Run CI pertama (PR Dependabot #1 Valkey 9.2.1, #2 PostgreSQL 19.0): statis, unit+integrasi,
+  image lulus; E2E lulus di #1, stack ci gagal start di #2 (mayor PostgreSQL). Job keamanan gagal
+  (gitleaks, Semgrep 17 temuan, Trivy `effect` CVE-2026-121707): diperbaiki di commit lokal
+  2026-12-08 (belum di-push), Semgrep/Trivy/gitleaks lokal kini bersih.
 - Kode R0 lengkap: Data Service (API-01), Mock Source, Management API (API-26, API-30), Worker,
   CLI admin, paket contracts/policy/db/observability, infra Compose dev/demo/prod/ci, runner,
   CI GitHub Actions (static, integration, security, images, e2e).
@@ -19,12 +25,15 @@
 
 ## Sedang dikerjakan
 
-- Tidak ada. R0 menunggu tinjauan user, push, dan run pertama CI GitHub Actions.
+- Tidak ada. Menunggu user push perbaikan CI dan membuka PR R0.
 
 ## Berikutnya
 
-1. Push branch dan buka PR oleh user; pantau run pertama CI GitHub Actions (belum pernah jalan;
-   baru lolos actionlint). Job `static` menjalankan Spectral, oasdiff, prettier, oxlint.
+1. User: push `main` dan branch R0, jadikan `main` default branch, tutup PR Dependabot #1/#2
+   (mayor kini di-`ignore`), buka PR R0 → `main`, lalu pantau CI (`gh` belum login: baca status
+   lewat API publik `api.github.com/repos/harryputra/api_hub/actions/runs`).
+   Log Dependabot docker-compose yang gagal hanya terlihat dengan akses tulis
+   (`/network/updates/1768255792`); dugaan: image lokal `apihub/*`, kini di-`ignore`.
 2. PoC gateway ADR-001 (PoC-1 s.d. PoC-8) sebelum Gate 0; plugin Lua `apihub-problem` ikut dinilai.
 3. `codegraph init` (keputusan user) setelah R0 stabil.
 4. Utang R0 yang dicatat:
@@ -35,6 +44,11 @@
      provisioning Keycloak otomatis, expire-grants, reconcile, purge outbox → R1.
    - `prom-client` 15 *deprecated*: migrasi ke penerus sebelum R1.
    - `limit-req` gateway per IP butuh `real_ip` di belakang LB (TBD-04).
+   - Override `effect@<3.22.1` dan `trustPolicyExclude: prisma@7.10.1` di `pnpm-workspace.yaml`:
+     tinjau setiap naik versi Prisma.
+   - Uji peka waktu gagal saat CPU mesin penuh (lulus saat diulang): `publication-adapter` (timeout
+     sumber), rantai audit paralel (`maxWait` transaksi Prisma 2 s), migrasi `down.sql` (CLI prisma
+     ±25 s/run, batas 30 s).
 
 ## Keputusan penting (rujuk SDD bila ada)
 
@@ -49,12 +63,17 @@
   ci 15433/16380; semua bind 127.0.0.1 kecuali gateway demo/prod (`APIHUB_GATEWAY_BIND`).
 - Admin R0 lewat CLI *Device Authorization Grant*; client `apihub-e2e` hanya realm non-produksi.
 - Job `migrate` satu-satunya service dengan `restart: "no"` (sekali jalan); lainnya `unless-stopped`.
+- Rantai pasok (2026-12-08): pnpm `minimumReleaseAge` 7 hari + `trustPolicy: no-downgrade` +
+  `blockExoticSubdeps`; Dependabot `cooldown` 7 hari dan tanpa usulan mayor image infrastruktur;
+  action GitHub dipatok SHA commit (komentar versi untuk Dependabot).
 
 ## Keputusan menunggu user
 
 - Client `apihub-admin-cli` memakai `use.refresh.tokens: false`: admin login ulang tiap token
   kedaluwarsa. Pilih: aktifkan refresh token, atau perpanjang umur token client itu.
 - Volume Docker anonim sisa uji Fork C `efb7a4d8…` (dibuat 2026-12-07T17:47Z): hapus bila setuju.
+- Pengecualian `trustPolicy` untuk `prisma@7.10.1` (CLI terbit tanpa provenance, paket `@prisma/*`
+  lain ber-provenance): setujui, atau turun ke Prisma 7.9.1 (versi terakhir ber-provenance).
 
 ## Jebakan yang diketahui
 
@@ -68,5 +87,9 @@
   (`absent()`). Label default `service` ditaruh setelah label metrik, kecuali di histogram (sebelum).
 - Bash heredoc sangat panjang gagal di Windows: tulis konten ke berkas (Write) lalu jalankan perintah pendek.
 - Membaca `node_modules`/lockfile lewat Bash ditolak izin: pakai Context7 atau `tsc` untuk cek API.
+  Perintah Bash apa pun yang menyebut nama lockfile (bahkan `ls`) ikut ditolak.
+- pnpm 10 + `minimumReleaseAge`: versi di lockfile dan peer yang dipasang otomatis tidak diturunkan
+  sendiri (galat `ERR_PNPM_NO_MATURE_MATCHING_VERSION`). Deklarasikan peer eksplisit (`vite`,
+  `prettier`) lalu `pnpm update -r --depth Infinity`.
 - Validasi Mermaid: `mermaid.parse()` via playwright-core + mermaid dari
   `~/.claude/skills-library/diagram-as-code/scripts/node_modules` (Chromium cache gstack).
