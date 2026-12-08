@@ -1,0 +1,361 @@
+openapi: 3.1.0
+info:
+  title: POLMAN API HUB — Publication Records
+  version: 0.1.0-draft
+  summary: Data publikasi dosen Polman Bandung untuk aplikasi prodi dan unit yang memiliki grant.
+  description: |
+    Kontrak API-01 (SDD §7.3). Field dan klasifikasinya masih **draf data contract** yang harus
+    disetujui Data Owner Publication sebelum R1.
+
+    Aturan umum (SDD §7.1):
+    - Autentikasi OAuth 2.0 *client credentials* dari realm `apihub-clients`, audience `api-hub-data`.
+    - Galat memakai RFC 9457 `application/problem+json` dengan anggota `code` dan `request_id`.
+    - Pagination kursor opak; `meta.next_cursor` bernilai `null` di halaman terakhir; tanpa total record.
+    - Respons hanya memuat field yang di-entitle grant aplikasi. Batas baris grant diterapkan di setiap halaman.
+    - Kuota per client: header `RateLimit-*`; 429 disertai `Retry-After`.
+  contact:
+    name: Tim Platform POLMAN API HUB
+servers:
+  - url: https://api.polman-bandung.ac.id
+    description: Produksi (hostname menunggu keputusan DNS TBD-04)
+security:
+  - clientCredentials:
+      - publication.records.read
+tags:
+  - name: publications
+    description: Produk `publication-records` versi v1
+paths:
+  /api/v1/publications:
+    get:
+      operationId: listPublications
+      tags: [publications]
+      summary: Daftar publikasi
+      description: |
+        Mengembalikan publikasi yang terlihat oleh grant aplikasi. Filter client diiris dengan batas
+        grant; irisan kosong menghasilkan 200 tanpa data. Urutan stabil mengikuti kunci urut sistem
+        sumber; kursor mengikat posisi itu dan hanya berlaku untuk client yang menerimanya.
+      parameters:
+        - $ref: '#/components/parameters/OrganizationId'
+        - $ref: '#/components/parameters/YearFrom'
+        - $ref: '#/components/parameters/YearTo'
+        - $ref: '#/components/parameters/Type'
+        - $ref: '#/components/parameters/UpdatedSince'
+        - $ref: '#/components/parameters/Fields'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Satu halaman publikasi.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/X-Request-ID'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimit-Limit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimit-Remaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimit-Reset'
+            Cache-Control:
+              $ref: '#/components/headers/Cache-Control'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationList'
+              example:
+                data:
+                  - publication_id: pub_k3m7q2x7v4b6n2c5d6fa
+                    title: Optimasi Parameter Pemesinan CNC untuk Komponen Aluminium
+                    publication_type: journal_article
+                    publication_year: 2026
+                    organization_ids: [TRIN]
+                    updated_at: '2026-11-30T08:15:00Z'
+                meta:
+                  page_size: 20
+                  next_cursor: 7AjMLu0uVf5m_6Uzo1inD51PKNbLTSnhbmU1lpiX0Xq6.ZRguXzjcKgRGtEN1B_mS2g
+                  data_as_of: '2026-12-07T03:00:00Z'
+                request_id: 0193a5f2-7c1e-7b2a-9d4e-5f6a7b8c9d0e
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+components:
+  securitySchemes:
+    clientCredentials:
+      type: oauth2
+      description: Token akses berumur paling lama 900 detik dari realm `apihub-clients`.
+      flows:
+        clientCredentials:
+          tokenUrl: https://api.polman-bandung.ac.id/realms/apihub-clients/protocol/openid-connect/token
+          scopes:
+            publication.records.read: Membaca record publikasi sesuai grant aplikasi
+  parameters:
+    OrganizationId:
+      name: organization_id
+      in: query
+      description: Kode unit dipisah koma (maksimum 20); diiris dengan batas grant.
+      schema:
+        type: string
+        pattern: '^[A-Z0-9_-]{2,32}(,[A-Z0-9_-]{2,32}){0,19}$'
+      example: TRIN,TMS
+    YearFrom:
+      name: year_from
+      in: query
+      description: Tahun terbit minimum (inklusif); tidak boleh lebih besar dari `year_to`.
+      schema: { type: integer, minimum: 1950, maximum: 2100 }
+    YearTo:
+      name: year_to
+      in: query
+      description: Tahun terbit maksimum (inklusif).
+      schema: { type: integer, minimum: 1950, maximum: 2100 }
+    Type:
+      name: type
+      in: query
+      schema:
+        $ref: '#/components/schemas/PublicationType'
+    UpdatedSince:
+      name: updated_since
+      in: query
+      description: Hanya record yang berubah sejak waktu ini (ISO 8601 UTC, tidak di masa depan).
+      schema: { type: string, format: date-time, maxLength: 40 }
+    Fields:
+      name: fields
+      in: query
+      description: |
+        Nama field dipisah koma (maksimum 30). Harus subset entitlement grant; selain itu 403
+        `FIELD_NOT_ENTITLED`. Tanpa parameter ini respons memuat semua field yang di-entitle.
+      schema: { type: string, maxLength: 1000 }
+      example: publication_id,title,publication_year
+    Cursor:
+      name: cursor
+      in: query
+      description: Nilai `meta.next_cursor` dari halaman sebelumnya. Kursor yang diubah ditolak 400 `INVALID_CURSOR`.
+      schema:
+        type: string
+        maxLength: 512
+        pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+    PageSize:
+      name: page_size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    RequestIdHeader:
+      name: X-Request-ID
+      in: header
+      description: Korelasi opsional; dipakai bila 8–128 karakter `[A-Za-z0-9._-]`, selain itu dibuat UUIDv7.
+      schema: { type: string, pattern: '^[A-Za-z0-9._-]{8,128}$' }
+  headers:
+    X-Request-ID:
+      description: ID korelasi request; laporkan nilai ini saat meminta bantuan.
+      schema: { type: string }
+    RateLimit-Limit:
+      description: Batas request per menit untuk client ini.
+      schema: { type: integer }
+    RateLimit-Remaining:
+      description: Sisa request pada jendela menit berjalan.
+      schema: { type: integer }
+    RateLimit-Reset:
+      description: Detik hingga jendela menit berjalan berakhir.
+      schema: { type: integer }
+    Retry-After:
+      description: Detik yang harus ditunggu sebelum mencoba lagi.
+      schema: { type: integer }
+    Cache-Control:
+      description: Selalu `no-store`.
+      schema: { type: string, const: no-store }
+  responses:
+    BadRequest:
+      description: '`INVALID_PARAMETER`, `UNKNOWN_PARAMETER`, atau `INVALID_CURSOR`.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: '`INVALID_TOKEN`: token tidak ada, rusak, kedaluwarsa, issuer atau audience salah.'
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: |
+        `INSUFFICIENT_SCOPE`, `NO_ACTIVE_GRANT`, `GRANT_INACTIVE`, `CLIENT_DISABLED`,
+        `ENVIRONMENT_MISMATCH`, atau `FIELD_NOT_ENTITLED`.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: '`RATE_LIMITED` (batas per menit) atau `QUOTA_EXCEEDED` (kuota harian UTC).'
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimit-Limit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimit-Remaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimit-Reset'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InternalError:
+      description: '`INTERNAL_ERROR`.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BadGateway:
+      description: '`UPSTREAM_ERROR`: sistem sumber mengembalikan galat atau data rusak.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: '`UPSTREAM_UNAVAILABLE` atau `POLICY_UNAVAILABLE`; hormati `Retry-After`.'
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/Retry-After'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    GatewayTimeout:
+      description: '`UPSTREAM_TIMEOUT`: sistem sumber tidak menjawab dalam batas waktu.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    PublicationType:
+      type: string
+      enum: [journal_article, conference_paper, book, book_chapter, patent, other]
+    Author:
+      type: object
+      additionalProperties: false
+      required: [display_name, lecturer_id, is_internal]
+      properties:
+        display_name: { type: string, minLength: 1, maxLength: 255 }
+        lecturer_id:
+          description: Pseudonim dosen (ADR-008); `null` untuk penulis dari luar Polman.
+          type: [string, 'null']
+          pattern: '^lec_[a-z2-7]{20}$'
+        is_internal: { type: boolean }
+    Publication:
+      description: |
+        Record kanonik `publications`. Setiap properti hanya muncul bila di-entitle grant dan, bila
+        `fields` diisi, diminta. Klasifikasi usulan dicantumkan per field.
+      type: object
+      additionalProperties: false
+      properties:
+        publication_id:
+          description: 'PUBLIC. Pseudonim stabil (ADR-008).'
+          type: string
+          pattern: '^pub_[a-z2-7]{20}$'
+        title:
+          description: PUBLIC.
+          type: string
+          minLength: 1
+          maxLength: 1000
+        publication_type:
+          description: PUBLIC.
+          $ref: '#/components/schemas/PublicationType'
+        publication_year:
+          description: PUBLIC. Atribut batas baris (`eq`, `gte`, `lte`).
+          type: integer
+          minimum: 1950
+          maximum: 2100
+        venue_name:
+          description: PUBLIC.
+          type: [string, 'null']
+          maxLength: 500
+        doi:
+          description: PUBLIC.
+          type: [string, 'null']
+          maxLength: 255
+        url:
+          description: PUBLIC.
+          type: [string, 'null']
+          maxLength: 2048
+        indexing:
+          description: 'PUBLIC. Contoh: `SINTA-2`, `Scopus-Q3`.'
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 64 }
+        authors:
+          description: INTERNAL, memuat data pribadi.
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/Author' }
+        organization_ids:
+          description: INTERNAL. Atribut batas baris (`in`, cocok bila beririsan).
+          type: array
+          maxItems: 50
+          items: { type: string, pattern: '^[A-Z0-9_-]{2,32}$' }
+        updated_at:
+          description: INTERNAL.
+          type: string
+          format: date-time
+    ListMeta:
+      type: object
+      additionalProperties: false
+      required: [page_size, next_cursor, data_as_of]
+      properties:
+        page_size: { type: integer, minimum: 1, maximum: 100 }
+        next_cursor:
+          type: [string, 'null']
+          maxLength: 512
+        data_as_of:
+          description: Kesegaran data dari sistem sumber (ISO 8601 UTC).
+          type: string
+          format: date-time
+    PublicationList:
+      type: object
+      additionalProperties: false
+      required: [data, meta, request_id]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/Publication' }
+        meta: { $ref: '#/components/schemas/ListMeta' }
+        request_id: { type: string }
+    Problem:
+      description: RFC 9457 dengan anggota tambahan `code` dan `request_id` (SDD §7.1).
+      type: object
+      required: [type, title, status, detail, code, request_id]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail:
+          description: Penjelasan berbahasa Indonesia; tidak pernah memuat nilai parameter atau token.
+          type: string
+        code:
+          type: string
+          enum:
+            - INVALID_PARAMETER
+            - UNKNOWN_PARAMETER
+            - INVALID_CURSOR
+            - INVALID_TOKEN
+            - INSUFFICIENT_SCOPE
+            - NO_ACTIVE_GRANT
+            - GRANT_INACTIVE
+            - CLIENT_DISABLED
+            - ENVIRONMENT_MISMATCH
+            - FIELD_NOT_ENTITLED
+            - NOT_FOUND
+            - RATE_LIMITED
+            - QUOTA_EXCEEDED
+            - INTERNAL_ERROR
+            - UPSTREAM_ERROR
+            - UPSTREAM_UNAVAILABLE
+            - POLICY_UNAVAILABLE
+            - UPSTREAM_TIMEOUT
+        request_id: { type: string }

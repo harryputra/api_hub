@@ -1,0 +1,38 @@
+# Overlay dev (proyek apihub-dev): infrastruktur di Compose, aplikasi berjalan di host
+# (`./run.sh` menjalankan infra/runner/runner.mjs dev-start). Semua port hanya di 127.0.0.1
+# (SDD §10.3).
+services:
+  postgres:
+    environment:
+      APIHUB_CREATE_SHADOW_DB: 'true'
+    ports:
+      - '127.0.0.1:15432:5432'
+
+  valkey:
+    ports:
+      - '127.0.0.1:16379:6379'
+
+  keycloak:
+    environment:
+      KC_HOSTNAME_ADMIN: http://127.0.0.1:18081
+    ports:
+      - '127.0.0.1:18081:8080'
+
+  apisix:
+    environment:
+      # Data Service dev berjalan di host (runner.mjs dev-start), bukan di Compose.
+      APIHUB_DATA_SERVICE_UPSTREAM: host.docker.internal:18084
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    ports:
+      - '127.0.0.1:18080:9080'
+
+  prometheus:
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - ../observability/prometheus/targets/dev:/etc/prometheus/targets:ro
+
+  grafana:
+    ports:
+      - '127.0.0.1:18090:3000'

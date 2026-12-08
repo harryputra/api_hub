@@ -1,0 +1,35 @@
+{
+  "name": "polman-api-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "POLMAN API HUB: gerbang API resmi Polman Bandung (monorepo).",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run build",
+    "build:packages": "pnpm -r --filter \"./packages/**\" run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "oxlint --type-aware && node scripts/check-boundaries.mjs",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "gen:apisix": "node scripts/gen-apisix.mjs",
+    "check:apisix": "node scripts/gen-apisix.mjs --check",
+    "check:compose": "node scripts/check-compose.mjs",
+    "test": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test",
+    "test:cov": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test:cov",
+    "test:integration": "pnpm -r --workspace-concurrency=1 --filter \"./packages/**\" --filter \"./apps/**\" run test:cov",
+    "test:e2e": "pnpm --filter @apihub/e2e run e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "prettier": "3.10.1",
+    "typescript": "~6.0.3"
+  }
+}

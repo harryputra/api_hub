@@ -1,0 +1,50 @@
+{
+  "name": "@apihub/db",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Skema PostgreSQL control plane (Prisma 7) dan sinkronisasi kebijakan ke Redis. Hanya untuk Management API dan Worker (ADR-010).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "prisma",
+    "prisma.config.ts"
+  ],
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
+    "test": "prisma generate && vitest run",
+    "test:cov": "prisma generate && vitest run --coverage",
+    "migrate:deploy": "prisma migrate deploy",
+    "migrate:dev": "prisma migrate dev",
+    "migrate:status": "prisma migrate status",
+    "seed:essential": "node dist/seed/run-essential.js",
+    "seed:demo": "node dist/seed/run-demo.js"
+  },
+  "dependencies": {
+    "@apihub/contracts": "workspace:*",
+    "@apihub/policy": "workspace:*",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "ioredis": "6.1.0",
+    "pg": "8.23.1",
+    "uuid": "14.0.3"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "@vitest/coverage-v8": "4.1.12",
+    "prisma": "7.10.1",
+    "vite": "8.4.0",
+    "vitest": "4.1.12"
+  }
+}

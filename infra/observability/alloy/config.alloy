@@ -1,0 +1,57 @@
+// Grafana Alloy: mengumpulkan log container satu proyek Compose (apihub-<mode>) ke Loki.
+// Redaksi data sensitif terjadi di logger layanan, bukan di sini (SDD §11.2).
+
+discovery.docker "apihub" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("APIHUB_COMPOSE_PROJECT")]
+  }
+}
+
+discovery.relabel "apihub" {
+  targets = discovery.docker.apihub.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "stack"
+  }
+}
+
+loki.source.docker "apihub" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.apihub.targets
+  relabel_rules = discovery.relabel.apihub.rules
+  forward_to    = [loki.process.apihub.receiver]
+}
+
+// Level log menjadi label (kardinalitas kecil); request_id tetap di isi log, dicari dengan filter JSON.
+loki.process "apihub" {
+  stage.json {
+    expressions = { level = "level" }
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,22 @@
+# Konteks build image aplikasi (infra/docker/Dockerfile). Manifest semua workspace tetap ikut
+# karena pnpm install --frozen-lockfile memeriksa seluruh workspace.
+.git
+.github
+.claude
+.codegraph
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/src/generated
+.pnpm-store
+docs
+*.docx
+*.md
+.env
+.env.*
+infra/*
+!infra/docker
+run.sh
+run.bat
+*.log

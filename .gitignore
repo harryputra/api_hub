@@ -2,6 +2,13 @@
 ~$*.xlsx
 *.tmp
 node_modules/
+dist/
+coverage/
+*.tsbuildinfo
 .env
 .env.*
 !.env.example
+!.env.*.example
+**/src/generated/
+.pnpm-store/
+*.log

@@ -1,0 +1,5 @@
+[
+  { "targets": ["host.docker.internal:19084"], "labels": { "service": "data-service" } },
+  { "targets": ["host.docker.internal:19083"], "labels": { "service": "management-api" } },
+  { "targets": ["host.docker.internal:19086"], "labels": { "service": "worker" } }
+]

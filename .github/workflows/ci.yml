@@ -1,0 +1,229 @@
+# CI POLMAN API HUB (SDD §10.4), diadaptasi dari _template-runner/.github/workflows/ci.yml.
+# Tahap: statis + kontrak, unit + integrasi paket (PostgreSQL + Valkey), keamanan, image,
+# integrasi dan negatif (stack Compose ci + E2E).
+# Deploy tidak pernah otomatis dari CI (SDD §10.4): operator menjalankan ./run.sh deploy.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+  FORCE_COLOR: '1'
+
+jobs:
+  static:
+    name: Statis dan kontrak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-pnpm
+
+      # Build lebih dulu: lint type-aware dan typecheck membaca deklarasi dist paket workspace.
+      - name: Build
+        run: pnpm build
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Lint (oxlint + batas impor ADR-010)
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: apisix.yaml sama dengan hasil pembangkitan ulang
+        run: pnpm check:apisix
+
+      - name: Kebijakan Compose (restart, port, hardening)
+        run: pnpm check:compose
+
+      - name: Lint OpenAPI (Spectral)
+        run: |
+          shopt -s nullglob
+          files=(packages/contracts/openapi/*.yaml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::warning::Tidak ada berkas packages/contracts/openapi/*.yaml; lint OpenAPI dilewati."
+            exit 0
+          fi
+          docker run --rm -v "$PWD:/work" -w /work stoplight/spectral:6.17.1 \
+            lint "${files[@]}" --ruleset infra/ci/spectral.yaml --fail-severity error
+
+  integration:
+    name: Unit dan integrasi (PostgreSQL + Valkey)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Server uji sekali pakai untuk @apihub/db/testing: setup membuat role layanan dan basis data
+    # baru per berkas uji, lalu menjalankan prisma migrate deploy. Port host mengikuti contoh di
+    # packages/db/src/testing. Tanpa kedua variabel TEST_* hanya uji unit yang berjalan.
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_PASSWORD: postgres-ci
+        ports:
+          - 15499:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      valkey:
+        image: valkey/valkey:8.1.12-alpine
+        ports:
+          - 16399:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres-ci@127.0.0.1:15499/postgres
+      TEST_REDIS_URL: redis://127.0.0.1:16399/15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Build paket workspace
+        run: pnpm build:packages
+
+      # Satu paket per waktu: kunci meta dan daftar tolak kebijakan di Valkey bersifat global,
+      # sehingga uji paket berbeda tidak boleh berjalan bersamaan di server yang sama. Ambang
+      # cakupan modul otorisasi (SDD §12.4) hanya ditegakkan bila uji integrasi ikut berjalan.
+      - name: Unit + integrasi + cakupan
+        run: pnpm test:integration
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: |
+            apps/*/coverage/
+            packages/*/coverage/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  security:
+    name: Keamanan (secret, SAST, dependensi)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Deteksi secret di seluruh riwayat (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            zricethezav/gitleaks:v8.30.1 git /repo --config /repo/.github/gitleaks.toml --redact --no-banner
+
+      - name: SAST (Semgrep CE)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.188.0 \
+            semgrep scan --config p/default --config p/typescript --config p/nodejs --config p/dockerfile \
+            --exclude "**/src/generated/**" --metrics off --error
+
+      # Gagal pada HIGH/CRITICAL yang sudah ada perbaikannya (SDD §10.4 tahap Keamanan).
+      - name: Dependensi dan konfigurasi (Trivy fs)
+        run: |
+          docker run --rm -v "$PWD:/src" -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 \
+            fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /src
+
+  images:
+    name: Image ${{ matrix.name }}
+    needs: static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: data-service, build: '-f infra/docker/Dockerfile --target data-service .' }
+          - { name: management-api, build: '-f infra/docker/Dockerfile --target management-api .' }
+          - { name: worker, build: '-f infra/docker/Dockerfile --target worker .' }
+          - { name: mock-source, build: '-f infra/docker/Dockerfile --target mock-source .' }
+          - { name: migrate, build: '-f infra/docker/Dockerfile --target migrate .' }
+          - { name: keycloak, build: 'infra/keycloak' }
+    env:
+      IMAGE: apihub/${{ matrix.name }}:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: docker build ${{ matrix.build }} -t "$IMAGE"
+
+      - name: Cek non-root
+        run: |
+          user="$(docker image inspect -f '{{.Config.User}}' "$IMAGE")"
+          echo "USER image: ${user:-(kosong)}"
+          case "$user" in ""|root|0|0:*) echo "::error::$IMAGE berjalan sebagai root"; exit 1 ;; esac
+
+      - name: Pindai image (Trivy, gagal pada CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+            aquasec/trivy:0.77.0 image --severity CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE"
+
+      - name: SBOM CycloneDX
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache -v "$PWD:/out" \
+            aquasec/trivy:0.77.0 image --format cyclonedx --output "/out/sbom-${{ matrix.name }}.cdx.json" "$IMAGE"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.name }}
+          path: sbom-${{ matrix.name }}.cdx.json
+          retention-days: 30
+
+  e2e:
+    name: Integrasi dan negatif (stack ci + E2E)
+    needs: [static, integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-pnpm
+
+      # Suite E2E memakai dist paket workspace; aplikasi sendiri dibangun sebagai image oleh Compose.
+      - name: Build paket workspace
+        run: pnpm build:packages
+
+      # apihub-ci: PostgreSQL, Valkey, Keycloak (impor realm nonprod), APISIX, aplikasi, Mock Source,
+      # Toxiproxy (RS-03); SEED_DEMO=true. Rahasia .env.ci dibangkitkan acak per run.
+      - name: Jalankan stack ci
+        run: ./run.sh ci-up
+
+      - name: Variabel E2E ke GITHUB_ENV (rahasia di-mask)
+        run: ./run.sh ci-env --github
+
+      - name: Suite E2E dan uji negatif
+        run: pnpm test:e2e
+
+      - name: Kumpulkan log Compose
+        if: failure()
+        run: ./run.sh ci-logs > compose-ci.log 2>&1 || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: compose-ci-logs
+          path: compose-ci.log
+          retention-days: 7
+
+      - name: Hentikan stack ci dan hapus volume
+        if: always()
+        run: ./run.sh ci-down

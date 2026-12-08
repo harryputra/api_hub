@@ -1,0 +1,66 @@
+# Pembaruan dependensi mingguan. PR npm wajib dicek terhadap daftar blokir paket tim sebelum merge.
+# cooldown 7 hari: versi yang baru terbit belum diusulkan (pertahanan rantai pasok, selaras dengan
+# minimumReleaseAge di pnpm-workspace.yaml). Cooldown tidak berlaku untuk security update.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    ignore:
+      # @types/node mengikuti mayor Node runtime (.node-version dan image node:24 di
+      # infra/docker/Dockerfile): naik bersama runtime, bukan sendiri.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # TypeScript mengikuti rentang yang didukung @nestjs/cli 12 (~6.0).
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+    # Keluarga paket yang wajib satu versi diusulkan dalam satu PR (termasuk mayor), agar CI
+    # menguji kombinasi yang sah: PR terpisah vitest 5 dan @vitest/coverage-v8 5 sama-sama gagal.
+    # Grup dicocokkan berurutan; paket lain jatuh ke minor-patch.
+    groups:
+      vitest:
+        patterns: [vitest, '@vitest/*', vite]
+      prisma:
+        patterns: [prisma, '@prisma/*']
+      nestjs:
+        patterns: ['@nestjs/*']
+      minor-patch:
+        update-types: [minor, patch]
+
+  # Versi mayor image dasar (Node, Keycloak) dan image infrastruktur dipatok SDD §3.6; naik mayor
+  # butuh migrasi terencana dan ADR (mis. direktori data PostgreSQL 17 tidak terbaca PostgreSQL 19),
+  # jadi Dependabot hanya mengusulkan minor/patch.
+  - package-ecosystem: docker
+    directories:
+      - /infra/docker
+      - /infra/keycloak
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker-compose
+    directory: /infra/compose
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Image apihub/* dibangun lokal dari infra/docker, tidak ada di registry publik.
+      - dependency-name: apihub/*
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

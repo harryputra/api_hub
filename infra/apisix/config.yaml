@@ -1,0 +1,45 @@
+# Konfigurasi APISIX mode standalone (ADR-001, SDD §5.4): tanpa etcd dan tanpa Admin API.
+# Rute dibaca dari conf/apisix.yaml yang dibangkitkan scripts/gen-apisix.mjs.
+apisix:
+  node_listen:
+    - 9080
+  enable_admin: false
+  enable_ipv6: false
+  enable_server_tokens: false
+  show_upstream_status_in_response_header: false
+  # Plugin lokal apihub-problem (infra/apisix/custom, dipasang read-only).
+  extra_lua_path: /usr/local/apisix/custom/?.lua
+  # Endpoint kesiapan untuk healthcheck container; hanya di loopback container.
+  status:
+    ip: 127.0.0.1
+    port: 7085
+
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: yaml
+
+nginx_config:
+  error_log_level: warn
+  http:
+    # Log akses JSON tanpa query string dan tanpa header Authorization (SDD §8.3, §11.2).
+    access_log_format: '{"time":"$time_iso8601","service":"apisix","request_id":"$http_x_request_id","remote_addr":"$remote_addr","method":"$request_method","path":"$uri","status":$status,"bytes_out":$body_bytes_sent,"duration_s":$request_time,"upstream_addr":"$upstream_addr","upstream_status":"$upstream_status","upstream_time_s":"$upstream_response_time"}'
+    access_log_format_escape: json
+
+# Hanya plugin yang dipakai rute API HUB yang dimuat.
+plugins:
+  - request-id
+  - serverless-pre-function
+  - exit-transformer
+  - apihub-problem
+  - openid-connect
+  - limit-req
+  - prometheus
+
+plugin_attr:
+  prometheus:
+    export_uri: /apisix/prometheus/metrics
+    enable_export_server: true
+    export_addr:
+      ip: 0.0.0.0
+      port: 9091

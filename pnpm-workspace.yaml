@@ -1,0 +1,29 @@
+packages:
+  - apps/*
+  - packages/*
+  - tests/*
+
+# pnpm 10 tidak menjalankan install script dependensi kecuali yang terdaftar di sini
+# (pertahanan rantai pasok, SDD §8.4).
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - prisma
+  - esbuild
+
+# Pertahanan rantai pasok lain (SDD §8.4): versi baru baru dipasang setelah 7 hari (10080 menit),
+# pemasangan gagal bila bukti kepercayaan rilis (trusted publisher/provenance) menurun, dan
+# sub-dependensi dari git/tarball ditolak.
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  # CLI prisma 7.10.0/7.10.1 terbit tanpa trusted publisher/provenance, berbeda dari 7.9.x dan dari
+  # @prisma/client, @prisma/config, @prisma/engines 7.10.1 yang ber-provenance. Rilisnya resmi
+  # (github.com/prisma/orm/releases/tag/7.10.1) dan tanpa advisori per 2026-12-08. Hanya versi
+  # ini yang dikecualikan; tinjau ulang setiap naik versi Prisma.
+  - prisma@7.10.1
+blockExoticSubdeps: true
+
+overrides:
+  # CVE-2026-121707 (ReDoS di Schema.TemplateLiteral): @prisma/config 7.10.1 mengunci effect 3.20.0.
+  # Hapus setelah Prisma memakai effect >= 3.22.1.
+  'effect@<3.22.1': ^3.22.1

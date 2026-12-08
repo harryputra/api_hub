@@ -1,0 +1,19 @@
+# Konfigurasi gitleaks CI: aturan bawaan + pengecualian nilai contoh "ganti-..." di .env*.example.
+# Hanya nilai yang diawali "ganti-" yang dikecualikan; rahasia sungguhan di berkas contoh tetap
+# terdeteksi.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Nilai contoh berkas .env*.example (wajib diganti saat deploy)"
+regexTarget = "secret"
+regexes = ['''^ganti-[a-z0-9-]+$''']
+
+# Berkas uji memuat kunci HMAC/pseudonim "uji-...", JWT contoh, dan UUID tak valid yang memicu
+# aturan generik. Pengecualian dibatasi ke dua aturan itu: kunci privat, token cloud, dan aturan
+# spesifik lain tetap aktif di folder uji. Berbasis path (bukan fingerprint) karena gitleaks
+# memindai seluruh riwayat dan fingerprint ikut berubah bila commit ditulis ulang.
+[[allowlists]]
+description = "Nilai sintetis di folder test/ aplikasi dan paket"
+targetRules = ["generic-api-key", "jwt"]
+paths = ['''^(apps|packages)/[a-z0-9-]+/test/''']

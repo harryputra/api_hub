@@ -1,0 +1,4 @@
+# Ruleset Spectral untuk kontrak OpenAPI (SDD §10.4 tahap Kontrak): aturan bawaan OpenAPI.
+# CI gagal pada temuan tingkat error.
+extends:
+  - 'spectral:oas'

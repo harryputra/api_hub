@@ -1,0 +1,632 @@
+// Skema fisik control plane POLMAN API HUB (SDD §6). Hanya Management API dan Worker yang
+// boleh memakainya (ADR-002, ADR-010).
+//
+// Konvensi SDD §6.4:
+// - PK UUIDv7 dibangkitkan aplikasi; BIGINT berurutan untuk tabel tambah-saja (outbox, audit).
+// - Enum disimpan VARCHAR + CHECK. CHECK, trigger audit, dan hak role ditulis sebagai SQL kustom
+//   di migrasi karena tidak dapat diungkapkan skema Prisma (spike RT-05).
+// - Semua waktu TIMESTAMPTZ (UTC).
+// - Predikat indeks parsial ditulis dalam bentuk ternormalisasi PostgreSQL
+//   (`pg_get_expr(indpred)`), sebab Prisma membandingkannya sebagai teks: bentuk lain dianggap
+//   drift oleh `prisma migrate diff`/`migrate dev`.
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
+  previewFeatures        = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Organisasi, pengguna, aplikasi, credential (SDD Gambar 10)
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  code      String   @unique @db.VarChar(32)
+  name      String   @db.VarChar(160)
+  /// institution, department, study_program, unit
+  orgType   String   @map("org_type") @db.VarChar(24)
+  parentId  String?  @map("parent_id") @db.Uuid
+  /// active, inactive
+  status    String   @default("active") @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  parent       Organization?  @relation("OrganizationTree", fields: [parentId], references: [id])
+  children     Organization[] @relation("OrganizationTree")
+  users        User[]
+  applications Application[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  /// `sub` realm apihub-portal; terisi saat login pertama.
+  keycloakSub    String?   @unique @map("keycloak_sub") @db.VarChar(64)
+  /// Selalu huruf kecil (CHECK).
+  email          String    @unique @db.VarChar(255)
+  displayName    String    @map("display_name") @db.VarChar(160)
+  organizationId String?   @map("organization_id") @db.Uuid
+  /// active, disabled
+  status         String    @default("active") @db.VarChar(16)
+  lastLoginAt    DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization         Organization?   @relation(fields: [organizationId], references: [id])
+  roles                UserRole[]
+  memberships          AppMembership[]
+  ownedApplications    Application[]
+  approvedResources    ApiResource[]
+  submittedRequests    AccessRequest[]
+  decidedSteps         ApprovalStep[]
+  grantStatusChanges   AccessGrant[]
+
+  @@map("users")
+}
+
+model UserRole {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  /// platform_admin, operator, data_owner, auditor, executive_viewer
+  role       String    @db.VarChar(32)
+  /// global atau domain
+  scopeType  String    @default("global") @map("scope_type") @db.VarChar(16)
+  /// `api_domains.id` bila scope_type = domain (tanpa FK agar jenis cakupan dapat bertambah).
+  scopeId    String?   @map("scope_id") @db.Uuid
+  /// Nomor SK Data Owner.
+  decreeRef  String?   @map("decree_ref") @db.VarChar(120)
+  validFrom  DateTime  @default(now()) @map("valid_from") @db.Timestamptz(3)
+  validUntil DateTime? @map("valid_until") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId], map: "idx_roles_user")
+  @@index([role, scopeId], map: "idx_roles_scope")
+  @@map("user_roles")
+}
+
+model Application {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  slug           String   @unique @db.VarChar(100)
+  name           String   @db.VarChar(160)
+  /// Maksimum 2.000 karakter (CHECK).
+  purpose        String
+  ownerUserId    String   @map("owner_user_id") @db.Uuid
+  /// active, suspended, archived
+  status         String   @default("active") @db.VarChar(16)
+  version        Int      @default(0)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  owner          User             @relation(fields: [ownerUserId], references: [id])
+  memberships    AppMembership[]
+  environments   AppEnvironment[]
+  accessRequests AccessRequest[]
+  grants         AccessGrant[]
+
+  @@map("applications")
+}
+
+model AppMembership {
+  applicationId String   @map("application_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  /// owner atau developer
+  appRole       String   @map("app_role") @db.VarChar(16)
+  /// active, removed
+  status        String   @default("active") @db.VarChar(16)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [applicationId], references: [id])
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@id([applicationId, userId])
+  @@index([userId], map: "idx_members_user")
+  @@map("app_memberships")
+}
+
+model AppEnvironment {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  applicationId String   @map("application_id") @db.Uuid
+  /// sandbox atau production
+  environment   String   @db.VarChar(16)
+  /// active, disabled
+  status        String   @default("active") @db.VarChar(16)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application    Application     @relation(fields: [applicationId], references: [id])
+  oauthClients   OAuthClient[]
+  accessRequests AccessRequest[]
+  grants         AccessGrant[]
+
+  @@unique([applicationId, environment])
+  @@map("app_environments")
+}
+
+/// TBL-27. Satu client hidup per environment aplikasi (uq_clients_live).
+model OAuthClient {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  appEnvironmentId   String    @map("app_environment_id") @db.Uuid
+  /// `<slug-aplikasi>-<environment>`; sama dengan klaim `azp`.
+  keycloakClientId   String    @unique @map("keycloak_client_id") @db.VarChar(120)
+  keycloakInternalId String?   @map("keycloak_internal_id") @db.VarChar(64)
+  /// active, rotating, disabled, revoked
+  status             String    @default("active") @db.VarChar(16)
+  /// 8 byte pertama SHA-256 secret (heksadesimal); tidak pernah secret itu sendiri.
+  secretFingerprint  String?   @map("secret_fingerprint") @db.VarChar(16)
+  secretRevealedAt   DateTime? @map("secret_revealed_at") @db.Timestamptz(3)
+  rotationEndsAt     DateTime? @map("rotation_ends_at") @db.Timestamptz(3)
+  version            Int       @default(0)
+  /// Dinaikkan dalam transaksi yang sama dengan setiap perubahan snapshot client (ADR-003).
+  policyGeneration   BigInt    @default(0) @map("policy_generation")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  appEnvironment AppEnvironment @relation(fields: [appEnvironmentId], references: [id])
+
+  @@unique([appEnvironmentId], map: "uq_clients_live", where: raw("((status)::text <> 'revoked'::text)"))
+  @@map("oauth_clients")
+}
+
+// ---------------------------------------------------------------------------
+// Katalog dan data contract (SDD Gambar 11)
+// ---------------------------------------------------------------------------
+
+model DataClassification {
+  /// PUBLIC, INTERNAL, RESTRICTED, CONFIDENTIAL
+  code      String   @id @db.VarChar(16)
+  name      String   @db.VarChar(60)
+  rank      Int      @unique @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  products ApiProduct[]
+  fields   ApiField[]
+
+  @@map("data_classifications")
+}
+
+model ApiDomain {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  code      String   @unique @db.VarChar(32)
+  name      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  products      ApiProduct[]
+  approvalSteps ApprovalStep[]
+
+  @@map("api_domains")
+}
+
+model ApiProduct {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  domainId           String   @map("domain_id") @db.Uuid
+  code               String   @unique @db.VarChar(64)
+  name               String   @db.VarChar(160)
+  classificationCode String   @map("classification_code") @db.VarChar(16)
+  /// draft, published, deprecated, retired
+  lifecycleStatus    String   @default("draft") @map("lifecycle_status") @db.VarChar(16)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  domain         ApiDomain          @relation(fields: [domainId], references: [id])
+  classification DataClassification @relation(fields: [classificationCode], references: [code])
+  versions       ApiVersion[]
+  resources      ApiResource[]
+  scopes         ApiScope[]
+  requestItems   RequestItem[]
+  grants         AccessGrant[]
+
+  @@map("api_products")
+}
+
+model ApiVersion {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  productId   String    @map("product_id") @db.Uuid
+  version     String    @db.VarChar(8)
+  openapiPath String    @map("openapi_path") @db.VarChar(255)
+  /// draft, published, deprecated, retired
+  status      String    @default("draft") @db.VarChar(16)
+  sunsetAt    DateTime? @map("sunset_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product   ApiProduct    @relation(fields: [productId], references: [id])
+  endpoints ApiEndpoint[]
+
+  @@unique([productId, version])
+  @@map("api_versions")
+}
+
+model ApiResource {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  productId          String    @map("product_id") @db.Uuid
+  code               String    @unique @db.VarChar(64)
+  contractVersion    String    @map("contract_version") @db.VarChar(32)
+  contractApprovedBy String?   @map("contract_approved_by") @db.Uuid
+  contractApprovedAt DateTime? @map("contract_approved_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product              ApiProduct            @relation(fields: [productId], references: [id])
+  approver             User?                 @relation(fields: [contractApprovedBy], references: [id])
+  fields               ApiField[]
+  constraintAttributes ConstraintAttribute[]
+  endpoints            ApiEndpoint[]
+
+  @@map("api_resources")
+}
+
+model ApiField {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  resourceId         String   @map("resource_id") @db.Uuid
+  name               String   @db.VarChar(64)
+  dataType           String   @map("data_type") @db.VarChar(24)
+  classificationCode String   @map("classification_code") @db.VarChar(16)
+  isPersonalData     Boolean  @default(false) @map("is_personal_data")
+  isIdentifier       Boolean  @default(false) @map("is_identifier")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  resource          ApiResource             @relation(fields: [resourceId], references: [id])
+  classification    DataClassification      @relation(fields: [classificationCode], references: [code])
+  requestItemFields RequestItemField[]
+  grantFields       GrantFieldEntitlement[]
+
+  @@unique([resourceId, name])
+  @@map("api_fields")
+}
+
+model ConstraintAttribute {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  resourceId String   @map("resource_id") @db.Uuid
+  attribute  String   @db.VarChar(64)
+  /// string, integer, string[]
+  dataType   String   @map("data_type") @db.VarChar(24)
+  /// Subset dari eq, in, gte, lte (CHECK).
+  operators  String[]
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  resource           ApiResource             @relation(fields: [resourceId], references: [id])
+  requestConstraints RequestItemConstraint[]
+  grantConstraints   GrantDataConstraint[]
+
+  @@unique([resourceId, attribute])
+  @@map("constraint_attributes")
+}
+
+model ApiEndpoint {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  versionId    String   @map("version_id") @db.Uuid
+  resourceId   String   @map("resource_id") @db.Uuid
+  method       String   @db.VarChar(8)
+  pathTemplate String   @map("path_template") @db.VarChar(255)
+  operationId  String   @unique @map("operation_id") @db.VarChar(64)
+  maxPageSize  Int      @map("max_page_size") @db.SmallInt
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  version  ApiVersion      @relation(fields: [versionId], references: [id])
+  resource ApiResource     @relation(fields: [resourceId], references: [id])
+  scopes   EndpointScope[]
+
+  @@unique([method, pathTemplate])
+  @@map("api_endpoints")
+}
+
+model ApiScope {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  code      String   @unique @db.VarChar(96)
+  /// low, medium, high
+  riskLevel String   @map("risk_level") @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product           ApiProduct         @relation(fields: [productId], references: [id])
+  endpoints         EndpointScope[]
+  requestItemScopes RequestItemScope[]
+  grantScopes       GrantScope[]
+
+  @@map("api_scopes")
+}
+
+model EndpointScope {
+  endpointId String   @map("endpoint_id") @db.Uuid
+  scopeId    String   @map("scope_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  endpoint ApiEndpoint @relation(fields: [endpointId], references: [id])
+  scope    ApiScope    @relation(fields: [scopeId], references: [id])
+
+  @@id([endpointId, scopeId])
+  @@map("endpoint_scopes")
+}
+
+// ---------------------------------------------------------------------------
+// Permohonan, approval, grant (SDD Gambar 12)
+// ---------------------------------------------------------------------------
+
+model PolicyVersion {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  code        String   @unique @db.VarChar(32)
+  documentRef String   @map("document_ref") @db.VarChar(255)
+  effectiveAt DateTime @map("effective_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  approvalSteps ApprovalStep[]
+  grants        AccessGrant[]
+
+  @@map("policy_versions")
+}
+
+model AccessRequest {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  applicationId     String    @map("application_id") @db.Uuid
+  appEnvironmentId  String    @map("app_environment_id") @db.Uuid
+  /// new, change, renewal, bootstrap
+  requestType       String    @map("request_type") @db.VarChar(16)
+  previousRequestId String?   @map("previous_request_id") @db.Uuid
+  renewsGrantId     String?   @map("renews_grant_id") @db.Uuid
+  /// draft, submitted, under_review, needs_revision, approved, rejected, cancelled
+  status            String    @default("draft") @db.VarChar(24)
+  /// Maksimum 2.000 karakter (CHECK).
+  purpose           String
+  localRetention    String?   @map("local_retention")
+  expectedRpm       Int?      @map("expected_rpm")
+  requestedUntil    DateTime? @map("requested_until") @db.Timestamptz(3)
+  submittedBy       String?   @map("submitted_by") @db.Uuid
+  submittedAt       DateTime? @map("submitted_at") @db.Timestamptz(3)
+  reviewRound       Int       @default(1) @map("review_round") @db.SmallInt
+  version           Int       @default(0)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application     Application     @relation(fields: [applicationId], references: [id])
+  appEnvironment  AppEnvironment  @relation(fields: [appEnvironmentId], references: [id])
+  previousRequest AccessRequest?  @relation("RequestResubmission", fields: [previousRequestId], references: [id])
+  nextRequests    AccessRequest[] @relation("RequestResubmission")
+  renewsGrant     AccessGrant?    @relation("GrantRenewal", fields: [renewsGrantId], references: [id])
+  submitter       User?           @relation(fields: [submittedBy], references: [id])
+  items           RequestItem[]
+  approvalSteps   ApprovalStep[]
+  grants          AccessGrant[]   @relation("GrantOrigin")
+
+  @@index([status, submittedAt], map: "idx_requests_status")
+  @@map("access_requests")
+}
+
+model RequestItem {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  requestId String   @map("request_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  request     AccessRequest           @relation(fields: [requestId], references: [id])
+  product     ApiProduct              @relation(fields: [productId], references: [id])
+  scopes      RequestItemScope[]
+  fields      RequestItemField[]
+  constraints RequestItemConstraint[]
+
+  @@unique([requestId, productId])
+  @@map("request_items")
+}
+
+model RequestItemScope {
+  itemId    String   @map("item_id") @db.Uuid
+  scopeId   String   @map("scope_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  item  RequestItem @relation(fields: [itemId], references: [id])
+  scope ApiScope    @relation(fields: [scopeId], references: [id])
+
+  @@id([itemId, scopeId])
+  @@map("request_item_scopes")
+}
+
+model RequestItemField {
+  itemId    String   @map("item_id") @db.Uuid
+  fieldId   String   @map("field_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  item  RequestItem @relation(fields: [itemId], references: [id])
+  field ApiField    @relation(fields: [fieldId], references: [id])
+
+  @@id([itemId, fieldId])
+  @@map("request_item_fields")
+}
+
+model RequestItemConstraint {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  itemId      String   @map("item_id") @db.Uuid
+  attributeId String   @map("attribute_id") @db.Uuid
+  /// eq, in, gte, lte
+  operator    String   @db.VarChar(8)
+  operand     Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  item      RequestItem         @relation(fields: [itemId], references: [id])
+  attribute ConstraintAttribute @relation(fields: [attributeId], references: [id])
+
+  @@map("request_item_constraints")
+}
+
+model ApprovalStep {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  requestId       String    @map("request_id") @db.Uuid
+  reviewRound     Int       @map("review_round") @db.SmallInt
+  /// completeness, data_owner, bootstrap (R0: grant bootstrap oleh platform_admin)
+  stepType        String    @map("step_type") @db.VarChar(16)
+  /// Kosong untuk completeness dan bootstrap.
+  domainId        String?   @map("domain_id") @db.Uuid
+  /// pending, approved, rejected, revision_requested, superseded
+  decision        String    @default("pending") @db.VarChar(24)
+  decidedBy       String?   @map("decided_by") @db.Uuid
+  policyVersionId String?   @map("policy_version_id") @db.Uuid
+  comment         String?
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  request       AccessRequest  @relation(fields: [requestId], references: [id])
+  domain        ApiDomain?     @relation(fields: [domainId], references: [id])
+  decider       User?          @relation(fields: [decidedBy], references: [id])
+  policyVersion PolicyVersion? @relation(fields: [policyVersionId], references: [id])
+
+  @@index([domainId], map: "idx_steps_pending", where: raw("((decision)::text = 'pending'::text)"))
+  @@map("approval_steps")
+}
+
+/// TBL-22. Satu grant aktif per (environment aplikasi, produk) (uq_grants_active).
+model AccessGrant {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  accessRequestId  String    @map("access_request_id") @db.Uuid
+  applicationId    String    @map("application_id") @db.Uuid
+  appEnvironmentId String    @map("app_environment_id") @db.Uuid
+  productId        String    @map("product_id") @db.Uuid
+  /// pending_provisioning, active, provisioning_failed, suspended, expired, revoked
+  status           String    @db.VarChar(24)
+  validFrom        DateTime  @map("valid_from") @db.Timestamptz(3)
+  validUntil       DateTime  @map("valid_until") @db.Timestamptz(3)
+  policyVersionId  String    @map("policy_version_id") @db.Uuid
+  /// Wajib untuk suspended dan revoked (CHECK).
+  statusReason     String?   @map("status_reason") @db.VarChar(500)
+  statusChangedBy  String?   @map("status_changed_by") @db.Uuid
+  statusChangedAt  DateTime? @map("status_changed_at") @db.Timestamptz(3)
+  version          Int       @default(0)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  accessRequest  AccessRequest           @relation("GrantOrigin", fields: [accessRequestId], references: [id])
+  application    Application             @relation(fields: [applicationId], references: [id])
+  appEnvironment AppEnvironment          @relation(fields: [appEnvironmentId], references: [id])
+  product        ApiProduct              @relation(fields: [productId], references: [id])
+  policyVersion  PolicyVersion           @relation(fields: [policyVersionId], references: [id])
+  statusChanger  User?                   @relation(fields: [statusChangedBy], references: [id])
+  renewals       AccessRequest[]         @relation("GrantRenewal")
+  scopes         GrantScope[]
+  fields         GrantFieldEntitlement[]
+  constraints    GrantDataConstraint[]
+
+  @@unique([appEnvironmentId, productId], map: "uq_grants_active", where: raw("((status)::text = 'active'::text)"))
+  @@index([applicationId, status], map: "idx_grants_app")
+  @@index([validUntil], map: "idx_grants_expiry", where: raw("((status)::text = 'active'::text)"))
+  @@map("access_grants")
+}
+
+model GrantScope {
+  grantId   String   @map("grant_id") @db.Uuid
+  scopeId   String   @map("scope_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  grant AccessGrant @relation(fields: [grantId], references: [id])
+  scope ApiScope    @relation(fields: [scopeId], references: [id])
+
+  @@id([grantId, scopeId])
+  @@map("grant_scopes")
+}
+
+model GrantFieldEntitlement {
+  grantId   String   @map("grant_id") @db.Uuid
+  fieldId   String   @map("field_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  grant AccessGrant @relation(fields: [grantId], references: [id])
+  field ApiField    @relation(fields: [fieldId], references: [id])
+
+  @@id([grantId, fieldId])
+  @@map("grant_field_entitlements")
+}
+
+/// TBL-25. Beberapa batas pada resource yang sama digabung dengan AND.
+model GrantDataConstraint {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  grantId     String   @map("grant_id") @db.Uuid
+  attributeId String   @map("attribute_id") @db.Uuid
+  /// eq, in, gte, lte
+  operator    String   @db.VarChar(8)
+  /// Skalar, atau larik ≤100 nilai untuk `in`.
+  operand     Json
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  grant     AccessGrant         @relation(fields: [grantId], references: [id])
+  attribute ConstraintAttribute @relation(fields: [attributeId], references: [id])
+
+  @@map("grant_data_constraints")
+}
+
+// ---------------------------------------------------------------------------
+// Tabel operasional tanpa FK (SDD §6.1)
+// ---------------------------------------------------------------------------
+
+/// TBL-28. Diambil Worker dengan FOR UPDATE SKIP LOCKED.
+model OutboxEvent {
+  id            BigInt    @id @default(autoincrement())
+  aggregateType String    @map("aggregate_type") @db.VarChar(32)
+  aggregateId   String    @map("aggregate_id") @db.Uuid
+  eventType     String    @map("event_type") @db.VarChar(64)
+  /// Tanpa secret dan data pribadi.
+  payload       Json
+  occurredAt    DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  publishedAt   DateTime? @map("published_at") @db.Timestamptz(3)
+  deadAt        DateTime? @map("dead_at") @db.Timestamptz(3)
+  attempts      Int       @default(0) @db.SmallInt
+  nextAttemptAt DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lastError     String?   @map("last_error") @db.VarChar(1000)
+
+  @@index([nextAttemptAt], map: "idx_outbox_due", where: raw("((published_at IS NULL) AND (dead_at IS NULL))"))
+  @@map("outbox_events")
+}
+
+/// TBL-31. Tambah-saja: `id`, `prev_hash`, dan `hash` diisi trigger rantai hash; role aplikasi
+/// tidak punya hak UPDATE, DELETE, maupun TRUNCATE. Ditulis lewat `writeAudit` (SQL berparameter).
+model AuditEvent {
+  id         BigInt   @id @default(autoincrement())
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  /// user, system, client
+  actorType  String   @map("actor_type") @db.VarChar(16)
+  actorId    String   @map("actor_id") @db.VarChar(64)
+  action     String   @db.VarChar(64)
+  targetType String?  @map("target_type") @db.VarChar(32)
+  targetId   String?  @map("target_id") @db.VarChar(64)
+  /// success, denied, failure
+  outcome    String   @db.VarChar(16)
+  reason     String?  @db.VarChar(500)
+  requestId  String?  @map("request_id") @db.VarChar(128)
+  sourceIp   String?  @map("source_ip") @db.Inet
+  /// ≤8 KB, tanpa secret dan payload pribadi.
+  metadata   Json?
+  prevHash   Bytes    @map("prev_hash")
+  hash       Bytes    @unique
+
+  @@index([occurredAt], map: "idx_audit_time")
+  @@index([targetType, targetId, occurredAt], map: "idx_audit_target")
+  @@index([actorId, occurredAt], map: "idx_audit_actor")
+  @@map("audit_events")
+}

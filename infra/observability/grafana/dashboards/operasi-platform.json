@@ -1,0 +1,746 @@
+{
+  "uid": "apihub-operasi-platform",
+  "title": "Operasi platform",
+  "description": "Kesehatan gateway, Data Service, jalur kebijakan, dan outbox API HUB (SDD §11). Warna seri tetap per entitas; abu-abu = seri lain.",
+  "tags": ["apihub", "r0"],
+  "editable": false,
+  "graphTooltip": 1,
+  "timezone": "browser",
+  "refresh": "30s",
+  "schemaVersion": 41,
+  "time": { "from": "now-1h", "to": "now" },
+  "timepicker": { "refresh_intervals": ["15s", "30s", "1m", "5m", "15m"] },
+  "templating": { "list": [] },
+  "annotations": { "list": [] },
+  "links": [],
+  "panels": [
+    {
+      "id": 100,
+      "type": "row",
+      "title": "Ringkasan",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "panels": []
+    },
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Permintaan/detik di gateway",
+      "description": "Semua route APISIX, rata-rata pada interval rate.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(apisix_http_status[$__rate_interval]))",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "decimals": 1,
+          "noValue": "Belum ada trafik",
+          "color": { "mode": "fixed", "fixedColor": "#338ced" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#338ced", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Rasio respons 5xx di gateway",
+      "description": "Hijau < 1%, kuning 1-5%, merah >= 5%.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "(sum(rate(apisix_http_status{code=~\"5..\"}[$__rate_interval])) or vector(0)) / (sum(rate(apisix_http_status[$__rate_interval])) > 0)",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "noValue": "Belum ada trafik",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#0aac23", "value": null },
+              { "color": "#fbb315", "value": 0.01 },
+              { "color": "#dc3c3d", "value": 0.05 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Latensi p95 gateway",
+      "description": "Waktu total permintaan di APISIX (apisix_http_latency type=request, ms dikonversi ke detik).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(apisix_http_latency_bucket{type=\"request\"}[$__rate_interval]))) / 1000",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 3,
+          "noValue": "Belum ada trafik",
+          "color": { "mode": "fixed", "fixedColor": "#338ced" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#338ced", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Umur meta kebijakan",
+      "description": "Heartbeat snapshot kebijakan di Redis. Hijau < 5 menit, kuning 5-10 menit (P2), merah > 10 menit (P1). Kosong = meta tidak ada atau Data Service tidak terbaca (alert PolicyMetaMissing).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max(apihub_policy_meta_age_seconds)",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "Tidak terbaca",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#0aac23", "value": null },
+              { "color": "#fbb315", "value": 300 },
+              { "color": "#dc3c3d", "value": 600 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Event outbox tertua",
+      "description": "Umur event outbox tertua yang belum terkirim. Hijau < 1 menit, kuning 1-5 menit (P2), merah > 5 menit (P1).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max(apihub_outbox_oldest_pending_seconds)",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "Tidak terbaca",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#0aac23", "value": null },
+              { "color": "#fbb315", "value": 60 },
+              { "color": "#dc3c3d", "value": 300 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Circuit sumber data",
+      "description": "Status circuit breaker per adapter sistem sumber (0 tertutup, 1 setengah terbuka, 2 terbuka; sama dengan pengodean Data Service).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max by (adapter) (apihub_upstream_circuit_state)",
+          "legendFormat": "{{adapter}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Tidak terbaca",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#9c9c9c", "value": null }] },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "Tertutup", "color": "#0aac23", "index": 0 },
+                "1": { "text": "Setengah terbuka", "color": "#f18a59", "index": 1 },
+                "2": { "text": "Terbuka", "color": "#dc3c3d", "index": 2 }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "Lalu lintas dan latensi",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Permintaan/detik per route gateway",
+      "description": "Route tanpa nama (permintaan yang tidak cocok dengan route mana pun) ditampilkan sebagai \"(tanpa route)\".",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "label_replace(sum by (route) (rate(apisix_http_status[$__rate_interval])), \"route\", \"(tanpa route)\", \"route\", \"\")",
+          "legendFormat": "{{route}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "decimals": 2,
+          "min": 0,
+          "noValue": "Belum ada trafik",
+          "color": { "mode": "fixed", "fixedColor": "#9c9c9c" },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 8,
+            "spanNulls": false,
+            "axisBorderShow": false,
+            "axisPlacement": "auto",
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "listPublications" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "keycloak-clients-token" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "health" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00a888" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "keycloak-portal" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#d28e05" } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Latensi p95",
+      "description": "Gateway: total dan bagian upstream (apisix_http_latency). Layanan: apihub_http_request_duration_seconds per service.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(apisix_http_latency_bucket{type=\"request\"}[$__rate_interval]))) / 1000",
+          "legendFormat": "Gateway (total)",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(apisix_http_latency_bucket{type=\"upstream\"}[$__rate_interval]))) / 1000",
+          "legendFormat": "Upstream lewat gateway",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(apihub_http_request_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{service}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 3,
+          "min": 0,
+          "noValue": "Belum ada trafik",
+          "color": { "mode": "fixed", "fixedColor": "#9c9c9c" },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 8,
+            "spanNulls": false,
+            "axisBorderShow": false,
+            "axisPlacement": "auto",
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Gateway (total)" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Upstream lewat gateway" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "data-service" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00a888" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "management-api" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#d28e05" } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 102,
+      "type": "row",
+      "title": "Galat",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Respons 4xx/5xx gateway per status HTTP",
+      "description": "401 INVALID_TOKEN, 403 INSUFFICIENT_SCOPE, 429 RATE_LIMITED berasal dari gateway; 5xx dari gateway atau Data Service. Status lain berwarna abu-abu.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum by (code) (rate(apisix_http_status{code=~\"[45]..\"}[$__rate_interval]))",
+          "legendFormat": "{{code}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "decimals": 2,
+          "min": 0,
+          "noValue": "Tidak ada respons 4xx/5xx",
+          "color": { "mode": "fixed", "fixedColor": "#9c9c9c" },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 8,
+            "spanNulls": false,
+            "axisBorderShow": false,
+            "axisPlacement": "auto",
+            "thresholdsStyle": { "mode": "off" }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "401" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "403" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "429" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00a888" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "404" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#d28e05" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "500" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e24d8b" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "502" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#0aac23" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "503" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#9887ef" } }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "504" },
+            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#eb6263" } }]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Galat layanan per kode (rentang terpilih)",
+      "description": "Sepuluh kombinasi kode galat katalog dan layanan terbanyak (apihub_http_requests_total status 4xx/5xx) pada rentang waktu dasbor.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sort_desc(topk(10, sum by (code, service) (increase(apihub_http_requests_total{status=~\"[45]..\"}[$__range]))))",
+          "legendFormat": "{{code}} · {{service}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Tidak ada galat",
+          "color": { "mode": "fixed", "fixedColor": "#338ced" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#338ced", "value": null }] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 24,
+        "minVizWidth": 8
+      }
+    },
+    {
+      "id": 103,
+      "type": "row",
+      "title": "Kebijakan, outbox, dan sumber data",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Umur meta kebijakan",
+      "description": "Garis putus-putus: ambang alert PolicyMetaStale (5 menit P2, 10 menit P1).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 24 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max(apihub_policy_meta_age_seconds)",
+          "legendFormat": "Umur meta",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Tidak terbaca",
+          "color": { "mode": "fixed", "fixedColor": "#338ced" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#0aac23", "value": null },
+              { "color": "#fbb315", "value": 300 },
+              { "color": "#dc3c3d", "value": 600 }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 8,
+            "spanNulls": false,
+            "axisBorderShow": false,
+            "axisPlacement": "auto",
+            "thresholdsStyle": { "mode": "dashed" }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "tooltip": { "mode": "single", "sort": "none" }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Umur event outbox tertua",
+      "description": "Garis putus-putus: ambang alert OutboxStale (1 menit P2, 5 menit P1).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 24 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max(apihub_outbox_oldest_pending_seconds)",
+          "legendFormat": "Outbox tertua",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Tidak terbaca",
+          "color": { "mode": "fixed", "fixedColor": "#338ced" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#0aac23", "value": null },
+              { "color": "#fbb315", "value": 60 },
+              { "color": "#dc3c3d", "value": 300 }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 8,
+            "spanNulls": false,
+            "axisBorderShow": false,
+            "axisPlacement": "auto",
+            "thresholdsStyle": { "mode": "dashed" }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
+        "tooltip": { "mode": "single", "sort": "none" }
+      }
+    },
+    {
+      "id": 13,
+      "type": "state-timeline",
+      "title": "Riwayat circuit per adapter",
+      "description": "Tertutup = normal; Terbuka = permintaan ke sumber ditolak cepat (503 UPSTREAM_UNAVAILABLE); Setengah terbuka = uji pemulihan.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 24 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max by (adapter) (apihub_upstream_circuit_state)",
+          "legendFormat": "{{adapter}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Tidak terbaca",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "#9c9c9c", "value": null }] },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "Tertutup", "color": "#0aac23", "index": 0 },
+                "1": { "text": "Setengah terbuka", "color": "#f18a59", "index": 1 },
+                "2": { "text": "Terbuka", "color": "#dc3c3d", "index": 2 }
+              }
+            }
+          ],
+          "custom": { "lineWidth": 0, "fillOpacity": 80 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "alignValue": "left",
+        "rowHeight": 0.8,
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "single", "sort": "none" }
+      }
+    },
+    {
+      "id": 104,
+      "type": "row",
+      "title": "Log",
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 31 },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "logs",
+      "title": "Log level error dan fatal",
+      "description": "Semua kontainer stack ini (Alloy -> Loki). Label level diambil dari field JSON `level`.",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 32 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "expr": "{level=~\"(?i)(error|fatal)\"}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    }
+  ]
+}
