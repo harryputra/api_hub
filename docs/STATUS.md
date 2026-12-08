@@ -9,8 +9,9 @@
   `github.com/harryputra/api_hub` (publik, default branch `main`). PR Dependabot #1/#2 ditutup.
 - Run CI pertama (PR Dependabot #1 Valkey 9.2.1, #2 PostgreSQL 19.0): statis, unit+integrasi,
   image lulus; E2E lulus di #1, stack ci gagal start di #2 (mayor PostgreSQL). Job keamanan gagal
-  (gitleaks, Semgrep 17 temuan, Trivy `effect` CVE-2026-121707): diperbaiki di commit lokal
-  2026-12-08 (belum di-push), Semgrep/Trivy/gitleaks lokal kini bersih.
+  (gitleaks, Semgrep 17 temuan, Trivy `effect` CVE-2026-121707), lalu diperbaiki.
+- CI PR #6 hijau 10/10 job (statis, integrasi, keamanan, 6 image, E2E) di head e872e97 dan 5d48de4
+  (2026-12-08). PR siap ditinjau dan di-merge user.
 - Kode R0 lengkap: Data Service (API-01), Mock Source, Management API (API-26, API-30), Worker,
   CLI admin, paket contracts/policy/db/observability, infra Compose dev/demo/prod/ci, runner,
   CI GitHub Actions (static, integration, security, images, e2e).
@@ -24,13 +25,14 @@
 
 ## Sedang dikerjakan
 
-- Tidak ada. Menunggu user push perbaikan CI dan membuka PR R0.
+- Tidak ada. PR #6 (R0) menunggu tinjauan dan merge oleh user.
 
 ## Berikutnya
 
-1. User: push commit grup Dependabot npm, tutup PR Dependabot #3 (`@types/node` 26), #4 (vitest 5),
-   #5 (`@vitest/coverage-v8` 5), pantau CI PR #6 lalu merge. `gh` belum login: baca status lewat
-   API publik `api.github.com/repos/harryputra/api_hub/actions/runs` (kuota 60 request/jam).
+1. User: merge PR #6 (merge commit agar commit atomik tetap utuh), tutup PR Dependabot #3
+   (`@types/node` 26), #4 (vitest 5), #5 (`@vitest/coverage-v8` 5) yang berbasis branch R0.
+   `gh` belum login: baca status lewat API publik
+   `api.github.com/repos/harryputra/api_hub/actions/runs` (kuota 60 request/jam).
    `dependabot.yml` baru berlaku setelah PR #6 masuk `main`. Log Dependabot docker-compose yang
    gagal hanya terlihat dengan akses tulis (`/network/updates/1768255792`).
 2. PoC gateway ADR-001 (PoC-1 s.d. PoC-8) sebelum Gate 0; plugin Lua `apihub-problem` ikut dinilai.
