@@ -11,24 +11,31 @@
   di-push): 8/8 kriteria terpenuhi, 6 temuan T-1–T-6 (T-4 diperbaiki e104ba0). PoC-4 p95 0,98 ms,
   tetapi kedua run 15 menit tidak bersih (bug k6 diperbaiki; host sibuk). Hasil:
   `docs/poc/ADR-001-hasil-poc.md`; harness `pnpm poc:gateway` (stack `apihub-poc` 1848x).
+- T-1 diperbaiki 2026-12-08 di branch lokal `fix/t1-jwks-stale-if-error` (dari `feat/poc-gateway`,
+  belum di-push): paket baru `packages/jwks` (cache 10 menit, pembaruan di latar, *stale-if-error*,
+  jeda 30 detik juga setelah gagal) dipakai Data Service dan Management API; metrik
+  `apihub_jwks_refresh_total{outcome}` di kedua layanan; alert `JwksRefreshFailed`. Uji ulang PoC-7
+  ujung ke ujung lulus 5/5 (stack `ci`, Keycloak mati 720 s, 1.442 request data + 145 Management API
+  semua 200, termasuk 242 setelah set kunci basi): `pnpm poc:keycloak-outage`.
 - Kode R0 lengkap: Data Service (API-01), Mock Source, Management API (API-26, API-30), Worker, CLI
-  admin, paket contracts/policy/db/observability, Compose dev/demo/prod/ci, runner, CI GitHub Actions.
-- `docs/SDD.md` v0.9.3: hasil PoC ADR-001 (§5.1, §5.4, §9.5, RT-13) di riwayat revisi.
+  admin, paket contracts/policy/db/observability/jwks, Compose dev/demo/prod/ci, runner, CI GitHub Actions.
+- `docs/SDD.md` v0.9.4: perbaikan T-1 (§5.1, §7.4, §9.4, §11.1, §11.5, §12.4, ADR-010).
 - ADR-001–003 masih berstatus Diusulkan; ADR-001 menunggu pengesahan Gate 0.
 - Uji lokal 2026-12-08: `pnpm test:integration` (cakupan + ambang) 394 lulus; lint, typecheck, format,
-  `check:compose`, `check:apisix`, Spectral bersih. `./run.sh ci`: E2E 22/22, pencabutan 12 ms (SLO 60 s).
+  `check:compose`, `check:apisix`, Spectral bersih. `./run.sh ci` dengan image T-1: E2E 22/22,
+  pencabutan 15 ms (SLO 60 s).
 
 ## Sedang dikerjakan
 
-- Tidak ada. PR #6 (R0) menunggu merge user; `feat/poc-gateway` menunggu push user.
+- Tidak ada. PR #6 (R0) menunggu merge; `feat/poc-gateway` dan `fix/t1-jwks-stale-if-error` menunggu push.
 
 ## Berikutnya
 
-1. User: merge PR #6 (merge commit), tutup PR Dependabot #3–#5, push `feat/poc-gateway`. Tanpa
-   `gh`: status CI lewat `api.github.com/repos/harryputra/api_hub/actions/runs` (60 request/jam).
-2. T-1 (Tinggi): JWKS *stale-if-error* di Data Service dan Management API (`token-verifier.ts`,
-   jose `cacheMaxAge` 10 menit tanpa fallback) + metrik `apihub_jwks_refresh_total` + uji integrasi
-   server JWKS mati; lalu PoC-7 ujung ke ujung dengan Data Service di jalur.
+1. User: merge PR #6 (merge commit), tutup PR Dependabot #3–#5, push `feat/poc-gateway` lalu
+   `fix/t1-jwks-stale-if-error` (PR terpisah, base `feat/poc-gateway` atau `main` setelah PoC
+   di-merge). Tanpa `gh`: status CI lewat `api.github.com/repos/harryputra/api_hub/actions/runs`.
+2. Gate 0: hasil T-1 ujung ke ujung ada di `docs/poc/ADR-001-hasil-poc.md` §5 (syarat tersisa:
+   branch T-1 di-merge sebelum pilot).
 3. T-2: uji batas laju per IP sebelum autentikasi (`limit_req` NGINX lewat `config.yaml` atau LB)
    sebelum hostname data dibuka keluar kampus; alert laju request JWKS Keycloak (RT-13).
 4. Runbook: RB-04 kunci bocor (hapus kunci + restart bergilir APISIX, T-3), deploy gateway bergilir
@@ -38,13 +45,11 @@
 6. Utang R0 yang dicatat:
    - Image management-api/worker ±870 MB: CLI `prisma` ikut lewat peer `@prisma/client`.
    - Metrik SDD §11.1 belum diekspor: `apihub_authz_denied_total`, `apihub_quota_rejected_total`,
-     `apihub_policy_propagation_seconds` (`apihub_jwks_refresh_total` ikut T-1).
-   - Rate limit Management API masih per instance di memori; `Idempotency-Key`, step-up MFA,
-     provisioning Keycloak otomatis, expire-grants, reconcile, purge outbox → R1.
-   - `prom-client` 15 *deprecated*: migrasi ke penerus sebelum R1.
-   - `limit-req` gateway per IP butuh `real_ip` di belakang LB (TBD-04).
-   - Override `effect@<3.22.1` dan `trustPolicyExclude: prisma@7.10.1` di `pnpm-workspace.yaml`:
-     tinjau setiap naik versi Prisma.
+     `apihub_policy_propagation_seconds`.
+   - Rate limit Management API per instance di memori; `Idempotency-Key`, step-up MFA, provisioning
+     Keycloak otomatis, expire-grants, reconcile, purge outbox → R1. `prom-client` 15 *deprecated*.
+   - `limit-req` gateway per IP butuh `real_ip` di belakang LB (TBD-04). Override `effect@<3.22.1`
+     dan `trustPolicyExclude: prisma@7.10.1` (`pnpm-workspace.yaml`): tinjau tiap naik Prisma.
    - Uji peka waktu gagal saat CPU penuh (lulus diulang): `publication-adapter`, rantai audit
      paralel (`maxWait` Prisma 2 s), migrasi `down.sql` (CLI prisma ±25 s, batas 30 s).
 
@@ -66,14 +71,13 @@
 
 ## Keputusan menunggu user
 
-- Gate 0: sahkan ADR-001 (usul: Diterima, syarat T-1 sebelum pilot dan T-2 sebelum hostname data
-  dibuka). Pembanding Kong OSS (Rencana minggu 3–4) tidak diuji: perlu PoC terpisah atau cukup
-  penolakan analitis opsi C?
+- Gate 0: sahkan ADR-001 (usul: Diterima; T-1 lulus ujung ke ujung, tinggal merge sebelum pilot;
+  T-2 sebelum hostname data dibuka). Kong OSS tidak diuji: PoC terpisah atau cukup analitis opsi C?
 - Client `apihub-admin-cli` memakai `use.refresh.tokens: false`: admin login ulang tiap token
   kedaluwarsa. Pilih: aktifkan refresh token, atau perpanjang umur token client itu.
 - Volume Docker sisa: anonim Fork C `efb7a4d8…` (2026-12-07T17:47Z) dan `apihub-poc_pgdata`,
-  `apihub-poc_valkeydata` (PoC-4 `--keep`): hapus bila setuju. Stack `apihub-ci` masih hidup sejak
-  2026-12-07 (memakan CPU VM): `./run.sh ci-down` bila tidak dipakai.
+  `apihub-poc_valkeydata` (PoC-4 `--keep`): hapus bila setuju. Stack `apihub-ci` hidup (image T-1,
+  2026-12-08): `./run.sh ci-down` bila tidak dipakai.
 - Pengecualian `trustPolicy` untuk `prisma@7.10.1` (CLI terbit tanpa provenance, paket `@prisma/*`
   lain ber-provenance): setujui, atau turun ke Prisma 7.9.1 (versi terakhir ber-provenance).
 
@@ -87,8 +91,7 @@
 - prom-client: gauge tanpa label selalu mengekspor nilai; pakai label bila seri harus bisa hilang
   (`absent()`). Label default `service` ditaruh setelah label metrik, kecuali di histogram (sebelum).
 - Bash heredoc sangat panjang gagal di Windows: tulis konten ke berkas (Write) lalu jalankan perintah pendek.
-- Membaca `node_modules`/lockfile lewat Bash ditolak izin: pakai Context7 atau `tsc` untuk cek API.
-  Perintah Bash apa pun yang menyebut nama lockfile (bahkan `ls`) ikut ditolak.
+- Bash yang menyebut lockfile, `node_modules`, atau `.env.ci` ditolak izin: pakai Grep/Read/`tsc`.
 - pnpm 10 + `minimumReleaseAge`: versi lockfile dan peer otomatis tidak turun sendiri
   (`ERR_PNPM_NO_MATURE_MATCHING_VERSION`): deklarasikan peer eksplisit lalu `pnpm update -r --depth Infinity`.
 - APISIX: `openid-connect` (rewrite) menolak sebelum `limit-req` (access), global rule pun tidak
@@ -96,5 +99,7 @@
 - Keycloak menjawab 503 ±28 s setelah start walau healthy (sekali >120 s saat host sibuk): tunggu token.
 - `pnpm poc:gateway`: PoC-6 mengubah `infra/apisix/apisix.yaml` sementara (jangan commit saat jalan);
   PoC-4 peka beban host, tutup aplikasi berat dan stack lain sebelum run.
+- Uji `poc:*` di laptop: Windows bisa *sleep* di tengah run; jalankan dari PowerShell setelah
+  `SetThreadExecutionState(0x80000001)`. Harness: `spawnSync` di loop sampel → "other side closed".
 - Validasi Mermaid: `mermaid.parse()` via playwright-core + mermaid dari
   `~/.claude/skills-library/diagram-as-code/scripts/node_modules` (Chromium cache gstack).

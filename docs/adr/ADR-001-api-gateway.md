@@ -91,7 +91,7 @@ Temuan yang melengkapi ketentuan konfigurasi di atas:
 - `limit-req` per IP berjalan setelah `openid-connect`, sehingga request bertoken palsu tidak dibatasi, dan `kid` acak memaksa pengambilan JWKS ke Keycloak untuk setiap request (T-2, SDD RT-13). Batas laju sebelum autentikasi perlu diuji sebelum hostname data dibuka ke luar jaringan kampus.
 - Gateway menyimpan kunci per `kid` selama 24 jam (`jwk_expires_in`), sehingga kunci yang dipensiunkan tetap diterima gateway. Untuk kunci bocor, RB-04 ditambah langkah: hapus kunci, lalu restart bergilir APISIX (T-3).
 - Restart gateway di bawah beban perlu pemanasan sebelum node menerima trafik (T-5).
-- Di luar cakupan ADR ini: Data Service dan Management API belum tetap memakai kunci ter-cache saat Keycloak mati (T-1). PoC-7 baru berlaku ujung ke ujung setelah perbaikan itu.
+- Di luar cakupan ADR ini: Data Service dan Management API semula menolak token sah begitu cache JWKS-nya kedaluwarsa saat Keycloak mati (T-1). Setelah perbaikan *stale-if-error* (`packages/jwks`), uji ulang PoC-7 dengan kedua layanan di jalur lulus: Keycloak mati 720 detik, 1.442 request data dan 145 request Management API bertoken sah diterima semua, termasuk 242 request setelah set kunci basi (`pnpm poc:keycloak-outage`).
 
 ## Rancangan cadangan (opsi E)
 

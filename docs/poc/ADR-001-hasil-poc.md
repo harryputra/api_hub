@@ -6,8 +6,9 @@
 | **Tanggal uji** | 8 Desember 2026 |
 | **Harness** | `pnpm poc:gateway` (`scripts/poc-gateway.mjs`, `infra/poc/gateway/`), commit `a1a7d2a`; run penuh 2 PoC-4 dengan perbaikan `fc21e30` |
 | **Konfigurasi gateway** | `infra/apisix/apisix.yaml` hasil `gen:apisix`, commit `e104ba0` |
+| **Uji ulang PoC-7 (T-1)** | `pnpm poc:keycloak-outage` (`scripts/poc-keycloak-outage.mjs`) terhadap stack `ci`, perbaikan `3d8986d` |
 | **Pembaca** | Tech Lead / Solution Architect (keputusan Gate 0), Security Reviewer |
-| **Hasil** | 8 dari 8 kriteria terpenuhi (PoC-4 dengan catatan run); 6 temuan, satu sudah diperbaiki |
+| **Hasil** | 8 dari 8 kriteria terpenuhi (PoC-4 dengan catatan run); 6 temuan, dua sudah diperbaiki |
 
 ## 1. Ringkasan
 
@@ -17,22 +18,23 @@ scope yang salah berhenti di gateway tanpa satu request pun sampai ke upstream (
 Overhead gateway p95 0,98–0,99 ms terhadap batas 20 ms (PoC-4), walaupun run 15
 menit yang bersih masih perlu diulang di mesin yang tidak sibuk. Perubahan rute berlaku dalam waktu
 kurang dari satu detik tanpa galat (PoC-5), dan *drift* berkas terdeteksi CI (PoC-6). Token yang
-belum kedaluwarsa tetap diterima selama Keycloak mati 10 menit (PoC-7). Semua penolakan gateway
+belum kedaluwarsa tetap diterima selama Keycloak mati 10 menit (PoC-7), dan setelah perbaikan T-1
+juga ujung ke ujung dengan Data Service dan Management API di jalur. Semua penolakan gateway
 berupa Problem Details dengan `code` dan `request_id` (PoC-8).
 
 Uji ini juga menemukan enam hal yang tidak tercakup kriteria ADR:
 
 | ID | Temuan | Tingkat | Status |
 | --- | --- | --- | --- |
-| T-1 | Saat Keycloak mati, Data Service dan Management API menolak token sah begitu cache JWKS (10 menit) kedaluwarsa | Tinggi | Diperbaiki di kode (`packages/jwks`); PoC-7 dengan Data Service di jalur belum diulang |
+| T-1 | Saat Keycloak mati, Data Service dan Management API menolak token sah begitu cache JWKS (10 menit) kedaluwarsa | Tinggi | Diperbaiki (`packages/jwks`, `3d8986d`); uji ulang PoC-7 ujung ke ujung lulus |
 | T-2 | Token dengan `kid` acak memaksa gateway mengambil JWKS dari Keycloak sekali per request; `limit-req` tidak membatasinya | Sedang | Terbuka |
 | T-3 | Kunci yang sudah dipensiunkan tetap diterima gateway sampai 24 jam | Sedang | Terbuka, cukup runbook |
 | T-4 | Header `WWW-Authenticate` meneruskan `error_description` pustaka berisi `kid` kiriman klien | Rendah | Diperbaiki (`e104ba0`) |
 | T-5 | Gateway yang baru di-restart langsung menerima beban penuh dengan cache JWKS kosong | Sedang | Terbuka, cukup runbook |
 | T-6 | Keycloak belum menerbitkan token ±28 detik setelah container dijalankan | Rendah | Terbuka |
 
-Usulan: ADR-001 opsi A diterima di Gate 0, dengan T-1 diselesaikan sebelum pilot dan T-2 diuji
-sebelum hostname data dibuka ke luar jaringan kampus (bagian 6).
+Usulan: ADR-001 opsi A diterima di Gate 0, dengan perbaikan T-1 masuk `main` sebelum pilot dan T-2
+diuji sebelum hostname data dibuka ke luar jaringan kampus (bagian 6).
 
 ## 2. Lingkungan dan batasan uji
 
@@ -58,8 +60,8 @@ Batasan yang perlu dibaca bersama hasil:
 2. Seluruh beban datang dari satu alamat IP (container k6). Batas `limit-req` rute data dinaikkan
    ke 2.000 rps hanya di overlay PoC (`infra/compose/compose.poc.yaml`) agar PoC-4 tidak mengukur
    penolakan 429. Plugin tetap aktif dan ikut terukur.
-3. Data Service tidak ada di jalur. Perilaku Data Service saat Keycloak mati dinilai terpisah
-   (T-1).
+3. Data Service tidak ada di jalur. Perilaku Data Service dan Management API saat Keycloak mati
+   dinilai terpisah dan diuji ulang di stack `ci` setelah perbaikan (T-1).
 4. Satu node untuk setiap komponen, tanpa TLS dan tanpa load balancer institusi (TBD-04).
 
 PoC-1, PoC-2, PoC-3, PoC-5, PoC-6, PoC-7, dan PoC-8 berasal dari satu run penuh (05.00–05.45 UTC).
@@ -75,7 +77,7 @@ PoC-4 diulang setelah bug harness diperbaiki (lihat rincian PoC-4).
 | PoC-4 | p95 `apisix_http_latency{type="apisix"}` ≤20 ms pada 250 RPS selama 15 menit | Lulus, dengan catatan | p95 0,98–0,99 ms, tidak ada sampel di atas 20 ms; run 15 menit yang bersih perlu diulang |
 | PoC-5 | Perubahan `apisix.yaml` berlaku ≤5 detik tanpa galat | Lulus | Rute baru 0,14 detik, rute dihapus 0,26 detik; 0 request gagal, 0 baris error log |
 | PoC-6 | Ubahan manual membuat pemeriksaan CI gagal | Lulus | `pnpm check:apisix` keluar 1 dengan pesan *drift* |
-| PoC-7 | Token yang belum kedaluwarsa tetap diterima saat Keycloak mati 10 menit | Lulus (gateway) | 26.775 diterima, 0 ditolak; token kedaluwarsa 8.376 ditolak, 0 diterima |
+| PoC-7 | Token yang belum kedaluwarsa tetap diterima saat Keycloak mati 10 menit | Lulus (gateway); ujung ke ujung lulus setelah T-1 | 26.775 diterima, 0 ditolak; token kedaluwarsa 8.376 ditolak, 0 diterima |
 | PoC-8 | 401, 403, dan 429 gateway berupa `application/problem+json` dengan `code` dan `request_id` | Lulus | 7 dari 7 kasus; tambahan 5xx `apihub-problem` 3 dari 3 |
 
 ## 4. Rincian
@@ -200,8 +202,8 @@ menurut keadaan token saat request dikirim.
 | Dalam jendela toleransi, tidak dinilai | 826 | 24 |
 
 Permintaan token selama Keycloak mati gagal (415 percobaan), sesuai harapan. Tidak ada iterasi
-terlewat dan tidak ada respons 5xx. Hasil ini berlaku untuk gateway saja. Data Service di jalur
-produksi belum memenuhi perilaku yang sama (T-1).
+terlewat dan tidak ada respons 5xx. Hasil ini berlaku untuk gateway saja. Uji ulang dengan Data
+Service dan Management API di jalur, setelah perbaikan T-1, ada di bagian T-1.
 
 ### PoC-8 Format galat penolakan
 
@@ -263,7 +265,45 @@ latar tanpa menahan request. Bila pembaruan gagal, set terakhir yang berhasil te
 percobaan berikutnya paling cepat 30 detik kemudian. Hasil setiap pengambilan diekspor sebagai
 `apihub_jwks_refresh_total{outcome}`, dengan alert `JwksRefreshFailed`. Uji dengan server JWKS
 tiruan yang dimatikan setelah umur cache lewat lulus di `packages/jwks/test` dan
-`apps/*/test/token-verifier.spec.ts`. PoC-7 dengan Data Service di jalur belum diulang.
+`apps/*/test/token-verifier.spec.ts`.
+
+**Uji ulang PoC-7 ujung ke ujung (8 Des 2026, 11.35–11.49 UTC).** `pnpm poc:keycloak-outage`
+berjalan terhadap stack `ci` yang dibangun dari `3d8986d`. Suite E2E pada stack yang sama lulus
+22 dari 22 sebelumnya. Skrip membuat client konsumen sementara dengan umur token 840 detik dan
+menaikkan sementara umur token `apihub-e2e` ke 840 detik. Nilai ini di atas umur set kunci (600
+detik) dan di bawah batas umur token Data Service (900 detik). Client `e2e-longlived-production`
+(1.200 detik) tidak bisa dipakai karena Data Service menolaknya. Container Keycloak dihentikan
+720 detik. Setiap detik, skrip mengirim request ke rute data lewat gateway dan langsung ke Data
+Service. Setiap 5 detik, skrip memanggil `GET /management/v1/grants/{id}` ke Management API.
+
+Set kunci Data Service diperbarui dari Keycloak sesaat sebelum container dihentikan. Karena itu
+set kunci baru basi sekitar detik ke-600. Ini kasus terburuk, dan jalur *stale-if-error* teruji
+selama 120 detik terakhir.
+
+| ID | Kriteria | Hasil |
+| --- | --- | --- |
+| K-1 | Token konsumen sah diterima gateway dan Data Service selama Keycloak mati | Lulus: 1.442 dari 1.442 request 200 |
+| K-2 | Request sah setelah set kunci basi tetap diterima, dan pembaruan yang gagal tercatat | Lulus: 242 request 200 pada detik ke-600–720; `apihub_jwks_refresh_total{outcome="failure"}` Data Service naik 5 |
+| K-3 | Token admin sah diterima Management API, termasuk setelah set kunci basi | Lulus: 145 dari 145 request 200; counter `failure` naik 4 |
+| K-4 | Token kontrol 300 detik tetap ditolak setelah kedaluwarsa | Lulus: 394 request langsung ke Data Service 401 `INVALID_TOKEN`; sebelum kedaluwarsa 403 `NO_ACTIVE_GRANT` (grant `e2e-consumer` sudah dicabut suite E2E), tidak ada 401 |
+| K-5 | Kedua layanan memperbarui set kunci setelah Keycloak hidup | Lulus: token terbit 54 detik setelah `docker start`; set kunci kedua layanan diperbarui 25 detik kemudian; token baru diterima gateway |
+
+Pembaruan yang gagal muncul kira-kira setiap 30 detik, sesuai jeda `JWKS_COOLDOWN_MS`. Request
+yang terus berdatangan tidak memicu badai pengambilan JWKS. Selama Keycloak mati, 25 permintaan
+token gagal dan tidak ada respons 5xx.
+
+Dua run sebelumnya tidak dipakai sebagai bukti:
+
+- Run 09.42 UTC: 2 request langsung ke Data Service gagal di sisi klien uji dengan galat "other
+  side closed". Penyebabnya `docker exec` sinkron di harness yang menahan event loop ±4 detik.
+  Selama itu Data Service (`Keep-Alive: timeout=5`) menutup socket, lalu klien uji memakai ulang
+  socket tersebut. Request lewat gateway pada detik yang sama berhasil, dan kelima kriteria lain
+  terpenuhi. Harness kini memanggil Docker secara asinkron.
+- Run 09.58 UTC: laptop masuk *sleep* satu menit setelah Keycloak dihentikan (Kernel-Power 42)
+  dan baru bangun 89 menit kemudian. Harness kini membatalkan run bila sebuah tick terlambat
+  lebih dari 20 detik.
+
+Sisa syarat T-1: branch `fix/t1-jwks-stale-if-error` di-merge sebelum pilot.
 
 ### T-2 `kid` tak dikenal memperbesar beban ke Keycloak (Sedang)
 
@@ -359,8 +399,8 @@ discovery realm, di runner `ci`/`deploy` dan sebelum provisioning.
 1. **Terima ADR-001 opsi A.** Kedelapan kriteria lulus dengan selisih lebar. Rancangan cadangan
    (opsi E) tidak diperlukan.
 2. **Syarat yang dicatat bersama penerimaan:**
-   - T-1 diselesaikan sebelum pilot. Perbaikannya di Data Service dan Management API, bukan di
-     gateway, tetapi menentukan apakah PoC-7 berlaku ujung ke ujung.
+   - Perbaikan T-1 masuk `main` sebelum pilot. Perbaikannya ada di Data Service dan Management
+     API, bukan di gateway, dan uji ulang PoC-7 ujung ke ujung sudah lulus (bagian 5, T-1).
    - T-2 diuji dan dipasang sebelum hostname data dibuka ke luar jaringan kampus.
    - T-3 dan T-5 masuk runbook RB-04 dan runbook deploy gateway.
    - PoC-4 diulang di mesin yang tidak sibuk atau server staging untuk run 15 menit yang bersih
@@ -387,3 +427,15 @@ Harness membuat `.poc/gateway/.env.poc` dengan secret acak (di-gitignore), menya
 `infra/apisix/apisix.yaml` ke `.poc/gateway/apisix.yaml` setiap kali jalan, dan menulis
 `report.json` serta `report.md` ke `.poc/gateway/results/<waktu>/`. Kode keluar 1 bila ada PoC
 yang gagal.
+
+Uji ulang PoC-7 ujung ke ujung (T-1) memakai stack `ci`, bukan stack PoC:
+
+```bash
+./run.sh ci                            # stack ci dari kode saat ini + suite E2E; stack tetap hidup
+corepack pnpm poc:keycloak-outage      # Keycloak mati 720 detik, ±16 menit
+corepack pnpm poc:keycloak-outage --outage-s 780
+```
+
+Selama uji, host tidak boleh *sleep*. Skrip membatalkan run bila tick terlambat lebih dari 20
+detik. Client Keycloak sementara dihapus dan grant-nya dicabut di akhir, juga bila uji gagal.
+Hasil ditulis ke `.poc/keycloak-outage/results/<waktu>/`.
