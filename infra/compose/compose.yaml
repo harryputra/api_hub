@@ -87,7 +87,7 @@ services:
 
   valkey:
     <<: *hardening
-    image: valkey/valkey:8.1.12-alpine
+    image: valkey/valkey:9.2.1-alpine
     container_name: apihub-${APIHUB_MODE}-valkey
     profiles: [data]
     restart: unless-stopped
