@@ -12,8 +12,8 @@
 //   4. Nama project apihub-<mode>; nama container apihub-<mode>-<service>.
 import { execFileSync } from 'node:child_process';
 
-const MODES = ['dev', 'demo', 'prod', 'ci'];
-const PROFILES = ['data', 'keycloak', 'gateway', 'app', 'mock', 'obs'];
+const MODES = ['dev', 'demo', 'prod', 'ci', 'poc'];
+const PROFILES = ['data', 'keycloak', 'gateway', 'app', 'mock', 'obs', 'poc'];
 const ONE_SHOT = new Set(['migrate']);
 const GATEWAY = 'apisix';
 const UNPUBLISHED = { demo: ['postgres', 'valkey'], prod: ['postgres', 'valkey'] };

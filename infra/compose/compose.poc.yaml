@@ -1,0 +1,71 @@
+# Overlay PoC ADR-001 (proyek apihub-poc): Keycloak realm non-produksi + APISIX dengan berkas rute
+# repositori, tetapi Data Service diganti upstream tiruan berlatensi tetap agar yang diukur hanya
+# gateway. Dinaikkan dan dibongkar scripts/poc-gateway.mjs (pnpm poc:gateway); bukan mode
+# operasional. Port host 1848x, semuanya di 127.0.0.1.
+services:
+  keycloak:
+    environment:
+      KC_HOSTNAME_ADMIN: http://127.0.0.1:18481
+    ports:
+      - '127.0.0.1:18481:8080'
+      # Metrik Keycloak (port manajemen): menghitung pengambilan JWKS oleh gateway (PoC-1).
+      - '127.0.0.1:18487:9000'
+
+  apisix:
+    environment:
+      APIHUB_DATA_SERVICE_UPSTREAM: upstream:3000
+      # Seluruh beban PoC datang dari satu alamat IP (container k6). Batas per IP dinaikkan agar
+      # PoC-4 tidak mengukur penolakan 429; plugin limit-req tetap aktif dan ikut terukur.
+      APISIX_DATA_RATE: '2000'
+      APISIX_DATA_BURST: '2000'
+    volumes:
+      # Salinan berkas rute milik harness (.poc/ di-gitignore): PoC-5 mengubahnya saat beban jalan.
+      - ../../.poc/gateway/apisix.yaml:/usr/local/apisix/conf/apisix.yaml:ro
+    ports:
+      - '127.0.0.1:18480:9080'
+      # Metrik Prometheus APISIX: apisix_http_latency{type="apisix"} untuk PoC-4.
+      - '127.0.0.1:18482:9091'
+    depends_on:
+      upstream:
+        condition: service_healthy
+        required: false
+
+  upstream:
+    image: node:24.23.0-trixie-slim
+    container_name: apihub-${APIHUB_MODE}-upstream
+    profiles: [poc]
+    restart: unless-stopped
+    user: '1000:1000'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    command: ['node', '/poc/upstream.mjs']
+    environment:
+      PORT: '3000'
+      POC_LATENCY_MS: ${POC_UPSTREAM_LATENCY_MS:-20}
+    volumes:
+      - ../poc/gateway/upstream.mjs:/poc/upstream.mjs:ro
+    networks: [app]
+    ports:
+      # Statistik /__poc/stats untuk harness; jalur ini tidak dirutekan gateway.
+      - '127.0.0.1:18485:3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    mem_limit: 128m
+    cpus: 1.0

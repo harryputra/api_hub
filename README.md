@@ -123,6 +123,23 @@ Penolakan gateway (401 `INVALID_TOKEN`, 403 `INSUFFICIENT_SCOPE`, 429 `RATE_LIMI
 `UPSTREAM_TIMEOUT`, 500 `INTERNAL_ERROR`) dikirim sebagai Problem Details RFC 9457 dengan `code`
 dan `request_id`. Respons yang benar-benar berasal dari Data Service atau Keycloak tidak diubah.
 
+### PoC gateway (ADR-001)
+
+Kriteria PoC-1 sampai PoC-8 ADR-001 diuji ulang dengan satu perintah. Harness menaikkan stack
+terisolasi `apihub-poc` (port 18480–18487): Keycloak realm non-produksi, APISIX dengan berkas rute
+repositori, dan upstream tiruan berlatensi tetap di tempat Data Service. Beban dibangkitkan k6 di
+container. Stack beserta volumenya dibongkar setelah selesai.
+
+```bash
+pnpm build:packages               # PoC-6 memakai gen-apisix --check
+pnpm poc:gateway                  # semua PoC dengan durasi ADR (±55 menit)
+pnpm poc:gateway --quick          # uji asap harness (±10 menit), bukan bukti Gate 0
+pnpm poc:gateway --only 2,3,8     # sebagian PoC; --keep membiarkan stack hidup
+```
+
+Laporan ditulis ke `.poc/gateway/results/<waktu>/report.md` dan `report.json`. Hasil resmi
+dirangkum di `docs/poc/ADR-001-hasil-poc.md`.
+
 ## Observabilitas
 
 Profil Compose `obs` menjalankan Prometheus, exporter Valkey, Loki, Alloy, dan Grafana. Aktifkan
@@ -214,3 +231,4 @@ docker stop apihub-it-pg apihub-it-valkey
 | `infra/observability/`             | Prometheus (target, alert), Loki, Alloy, provisioning Grafana              |
 | `infra/runner/runner.mjs`          | Alat bantu runner: berkas env, dev di host, variabel E2E                   |
 | `infra/toxiproxy/`, `infra/ci/`    | Proksi uji ketahanan RS-03 dan ruleset Spectral                            |
+| `infra/poc/gateway/`               | Upstream tiruan dan skrip k6 harness PoC ADR-001 (`pnpm poc:gateway`)      |

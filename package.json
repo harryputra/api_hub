@@ -18,6 +18,7 @@
     "gen:apisix": "node scripts/gen-apisix.mjs",
     "check:apisix": "node scripts/gen-apisix.mjs --check",
     "check:compose": "node scripts/check-compose.mjs",
+    "poc:gateway": "node scripts/poc-gateway.mjs",
     "test": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test",
     "test:cov": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test:cov",
     "test:integration": "pnpm -r --workspace-concurrency=1 --filter \"./packages/**\" --filter \"./apps/**\" run test:cov",
