@@ -10,7 +10,24 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    ignore:
+      # @types/node mengikuti mayor Node runtime (.node-version dan image node:24 di
+      # infra/docker/Dockerfile): naik bersama runtime, bukan sendiri.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # TypeScript mengikuti rentang yang didukung @nestjs/cli 12 (~6.0).
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+    # Keluarga paket yang wajib satu versi diusulkan dalam satu PR (termasuk mayor), agar CI
+    # menguji kombinasi yang sah: PR terpisah vitest 5 dan @vitest/coverage-v8 5 sama-sama gagal.
+    # Grup dicocokkan berurutan; paket lain jatuh ke minor-patch.
     groups:
+      vitest:
+        patterns: [vitest, '@vitest/*', vite]
+      prisma:
+        patterns: [prisma, '@prisma/*']
+      nestjs:
+        patterns: ['@nestjs/*']
       minor-patch:
         update-types: [minor, patch]
 
