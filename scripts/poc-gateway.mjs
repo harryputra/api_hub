@@ -316,24 +316,33 @@ async function stackUp() {
   compose(['up', '-d', '--wait', '--wait-timeout', '420', '--remove-orphans'], {
     stdio: 'inherit',
   });
-  await waitFor(
-    'Gateway → upstream tiruan',
-    async () => (await http(`${GATEWAY}/api/health`)).status === 200 || 'belum 200',
-    60_000,
-  );
-  await waitFor(
-    'Token client konsumen',
-    async () => typeof (await clientToken(REALM, CLIENT.consumer)) === 'string',
-    120_000,
-  );
-  // Request sah pertama mengisi cache discovery dan JWKS gateway (shared dict semua worker).
-  await waitFor(
-    'Gateway menerima token sah',
-    async () =>
-      (await gateway(DATA_PATH, { token: await clientToken(REALM, CLIENT.consumer) })).status ===
-        200 || 'belum 200',
-    60_000,
-  );
+  try {
+    await waitFor(
+      'Gateway → upstream tiruan',
+      async () => (await http(`${GATEWAY}/api/health`)).status === 200 || 'belum 200',
+      60_000,
+    );
+    await waitFor(
+      'Token client konsumen',
+      async () => typeof (await clientToken(REALM, CLIENT.consumer)) === 'string',
+      120_000,
+    );
+    // Request sah pertama mengisi cache discovery dan JWKS gateway (shared dict semua worker).
+    await waitFor(
+      'Gateway menerima token sah',
+      async () =>
+        (await gateway(DATA_PATH, { token: await clientToken(REALM, CLIENT.consumer) })).status ===
+          200 || 'belum 200',
+      60_000,
+    );
+  } catch (error) {
+    // Log disimpan sebelum stack dibongkar: container healthy belum tentu melayani (temuan T-6).
+    for (const service of ['keycloak', 'apisix']) {
+      const logs = run('docker', ['logs', '--tail', '300', `${PROJECT}-${service}`]);
+      writeFileSync(join(resultsDir, `stack-${service}.log`), `${logs.stdout}${logs.stderr}`);
+    }
+    throw error;
+  }
   log('Stack siap.');
 }
 
@@ -622,7 +631,7 @@ function startK6(name, params) {
     '--cap-drop',
     'ALL',
     '--memory',
-    '1g',
+    '2g',
     '--mount',
     `type=bind,source=${K6_SCRIPTS},target=/scripts,readonly`,
     '--mount',
@@ -962,8 +971,10 @@ async function poc4() {
     TOKEN_URL: INTERNAL_TOKEN_URL,
     CLIENTS: CLIENT.consumer,
     TOKEN_REFRESH_S: 60,
-    VUS: 150,
-    MAX_VUS: 400,
+    // VU dialokasikan di muka agar lonjakan latensi ±1 detik tidak membuat k6 membuat VU baru
+    // (iterasi terlewat) di tengah pengukuran.
+    VUS: 300,
+    MAX_VUS: 600,
   });
   await at(k6.startedAt, plan.warmS);
   const before = await apisixLatencyBuckets();
@@ -972,6 +983,7 @@ async function poc4() {
   const midRun = {
     apisix: containerStats(`${PROJECT}-apisix`),
     upstream: containerStats(`${PROJECT}-upstream`),
+    k6: containerStats(`${PROJECT}-k6-poc4-overhead`),
   };
   const { summary } = await k6.done;
   const latency = latencySummary(before, await apisixLatencyBuckets());
@@ -1017,8 +1029,10 @@ async function coldStartObservation(rate) {
     TOKEN_URL: INTERNAL_TOKEN_URL,
     CLIENTS: CLIENT.consumer,
     TOKEN_REFRESH_S: 60,
-    VUS: 150,
-    MAX_VUS: 400,
+    // VU dialokasikan di muka agar lonjakan latensi ±1 detik tidak membuat k6 membuat VU baru
+    // (iterasi terlewat) di tengah pengukuran.
+    VUS: 300,
+    MAX_VUS: 600,
   });
   const { summary } = await k6.done;
   return {

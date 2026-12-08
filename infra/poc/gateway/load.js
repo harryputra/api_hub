@@ -3,9 +3,10 @@
 // container grafana/k6 pada jaringan stack apihub-poc; semua parameter lewat environment.
 //
 // setup() menerbitkan satu token awal per client. Setiap VU lalu memperbarui tokennya sendiri
-// tiap TOKEN_REFRESH_S detik, meniru aplikasi konsumen. Bila Keycloak tidak terjangkau (PoC-7),
-// token terakhir tetap dipakai sampai kedaluwarsa. Setiap respons dicatat menurut status, kesegaran token saat request
-// dikirim (PoC-7), dan `kid` token (PoC-1), lalu diringkas handleSummary ke SUMMARY_PATH.
+// tiap TOKEN_REFRESH_S detik, meniru aplikasi konsumen. Token yang sisa umurnya kurang dari 30
+// detik dicoba diperbarui tiap 5 detik. Bila Keycloak tidak terjangkau (PoC-7), token terakhir
+// tetap dipakai sampai kedaluwarsa. Setiap respons dicatat menurut status, kesegaran token saat
+// request dikirim (PoC-7), dan `kid` token (PoC-1), lalu diringkas handleSummary ke SUMMARY_PATH.
 import encoding from 'k6/encoding';
 import http from 'k6/http';
 import { Counter } from 'k6/metrics';
@@ -21,6 +22,10 @@ const OLD_KID = __ENV.OLD_KID || '';
 // Toleransi waktu gateway (iat_slack openid-connect): token dalam jendela ini tidak dinilai.
 const LEEWAY_S = Number(__ENV.LEEWAY_S || 30);
 const SUMMARY_PATH = __ENV.SUMMARY_PATH || '/results/summary.json';
+// Token yang sisa umurnya kurang dari EXPIRY_MARGIN_MS dicoba diperbarui tiap RETRY_MS, tidak
+// menunggu jadwal TOKEN_REFRESH_S.
+const EXPIRY_MARGIN_MS = 30_000;
+const RETRY_MS = 5_000;
 const LOG_LIMIT = 5;
 
 if (!TARGET || !TOKEN_URL || CLIENTS.length === 0 || !CLIENT_SECRET) {
@@ -135,9 +140,15 @@ export function setup() {
 
 export default function (data) {
   const clientIndex = (__VU - 1) % CLIENTS.length;
-  if (token === null) token = data.tokens[clientIndex];
   const now = Date.now();
-  if (now - lastAttempt >= REFRESH_MS) {
+  if (token === null) {
+    token = data.tokens[clientIndex];
+    // k6 menambah VU di tengah uji saat latensi melonjak: token setup() VU baru bisa sudah
+    // kedaluwarsa, jadi pembaruan pertamanya tidak menunggu jadwal acak.
+    if (token.exp * 1000 - now < EXPIRY_MARGIN_MS) lastAttempt = 0;
+  }
+  const expiring = token.exp * 1000 - now < EXPIRY_MARGIN_MS;
+  if (now - lastAttempt >= (expiring ? RETRY_MS : REFRESH_MS)) {
     lastAttempt = now;
     const fresh = fetchToken(CLIENTS[clientIndex]);
     if (fresh !== null) token = fresh;
