@@ -122,8 +122,18 @@ global_rules:
               header = header or {}
               header["Content-Type"] = "application/problem+json"
               header["Cache-Control"] = "no-store"
-              if selected == "INVALID_TOKEN" and code ~= 401 then
-                header["WWW-Authenticate"] = 'Bearer realm="apihub-clients", error="invalid_token"'
+              if selected == "INVALID_TOKEN" then
+                -- Nilai tetap menggantikan header openid-connect: error_description-nya memuat teks pustaka
+                -- dan kid dari token yang dikirim penyerang. Tanpa kredensial Bearer, error tidak disebut
+                -- (RFC 6750 §3.1).
+                local authorization = ctx and core.request.header(ctx, "Authorization")
+                local bearer = type(authorization) == "string"
+                  and string.lower(string.sub(authorization, 1, 7)) == "bearer "
+                if code == 401 and not bearer then
+                  header["WWW-Authenticate"] = 'Bearer realm="apihub-clients"'
+                else
+                  header["WWW-Authenticate"] = 'Bearer realm="apihub-clients", error="invalid_token"'
+                end
               elseif selected == "INSUFFICIENT_SCOPE" then
                 header["WWW-Authenticate"] = 'Bearer realm="apihub-clients", error="insufficient_scope"'
               elseif selected == "RATE_LIMITED" then
