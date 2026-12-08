@@ -5,9 +5,8 @@
 
 ## Kondisi terkini
 
-- Fase: R0 Walking Skeleton di branch `feat/r0-walking-skeleton`, sudah di-push 2026-12-08 ke
-  `github.com/harryputra/api_hub` (publik). Remote belum punya `main`, jadi branch R0 menjadi
-  default branch GitHub; PR R0 belum dibuka.
+- Fase: R0 Walking Skeleton, PR #6 `feat/r0-walking-skeleton` → `main` dibuka 2026-12-08 di
+  `github.com/harryputra/api_hub` (publik, default branch `main`). PR Dependabot #1/#2 ditutup.
 - Run CI pertama (PR Dependabot #1 Valkey 9.2.1, #2 PostgreSQL 19.0): statis, unit+integrasi,
   image lulus; E2E lulus di #1, stack ci gagal start di #2 (mayor PostgreSQL). Job keamanan gagal
   (gitleaks, Semgrep 17 temuan, Trivy `effect` CVE-2026-121707): diperbaiki di commit lokal
@@ -29,11 +28,11 @@
 
 ## Berikutnya
 
-1. User: push `main` dan branch R0, jadikan `main` default branch, tutup PR Dependabot #1/#2
-   (mayor kini di-`ignore`), buka PR R0 → `main`, lalu pantau CI (`gh` belum login: baca status
-   lewat API publik `api.github.com/repos/harryputra/api_hub/actions/runs`).
-   Log Dependabot docker-compose yang gagal hanya terlihat dengan akses tulis
-   (`/network/updates/1768255792`); dugaan: image lokal `apihub/*`, kini di-`ignore`.
+1. User: push commit grup Dependabot npm, tutup PR Dependabot #3 (`@types/node` 26), #4 (vitest 5),
+   #5 (`@vitest/coverage-v8` 5), pantau CI PR #6 lalu merge. `gh` belum login: baca status lewat
+   API publik `api.github.com/repos/harryputra/api_hub/actions/runs` (kuota 60 request/jam).
+   `dependabot.yml` baru berlaku setelah PR #6 masuk `main`. Log Dependabot docker-compose yang
+   gagal hanya terlihat dengan akses tulis (`/network/updates/1768255792`).
 2. PoC gateway ADR-001 (PoC-1 s.d. PoC-8) sebelum Gate 0; plugin Lua `apihub-problem` ikut dinilai.
 3. `codegraph init` (keputusan user) setelah R0 stabil.
 4. Utang R0 yang dicatat:
