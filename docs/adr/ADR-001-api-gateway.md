@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Diusulkan, menunggu PoC |
+| **Status** | Diusulkan; PoC 8 Desember 2026 memenuhi 8 dari 8 kriteria (PoC-4 dengan catatan run), menunggu pengesahan Gate 0 |
 | **Tanggal** | 8 Desember 2026 |
 | **Tenggat keputusan** | Minggu ke-6 (Gate 0) |
 | **Pengambil keputusan** | Tech Lead / Solution Architect; ditinjau Security Reviewer |
@@ -69,6 +69,29 @@ Semua kriteria wajib lulus. Hasil PoC dilampirkan di ADR ini sebelum status diub
 | PoC-8 | Format galat penolakan | Picu 401, 403, dan 429 dari gateway | Respons `application/problem+json` dengan `code` dan `request_id`, misalnya lewat plugin penulisan ulang respons atau halaman galat kustom |
 
 Bila hanya PoC-8 yang gagal, opsi A tetap dipakai dengan cakupan dikurangi: gateway hanya memeriksa tanda tangan dan audience, sedangkan scope dan penolakan lain dilimpahkan ke Data Service sehingga konsumen selalu menerima format galat yang sama. Kegagalan kriteria lain memicu rancangan cadangan.
+
+## Hasil PoC
+
+PoC dijalankan 8 Desember 2026 dengan harness `pnpm poc:gateway` di laptop pengembang. Rincian, batasan uji, dan cara mengulang ada di [`docs/poc/ADR-001-hasil-poc.md`](../poc/ADR-001-hasil-poc.md).
+
+| ID | Hasil | Bukti utama |
+| --- | --- | --- |
+| PoC-1 | Lulus | 0 × 401 dari 39.001 request selama rotasi kunci |
+| PoC-2 | Lulus | 401 `INVALID_TOKEN`; 0 request sampai upstream |
+| PoC-3 | Lulus | 403 `INSUFFICIENT_SCOPE`; 0 request sampai upstream |
+| PoC-4 | Lulus, dengan catatan | p95 0,98–0,99 ms pada 250 RPS, tidak ada sampel di atas 20 ms; run 15 menit yang bersih perlu diulang di mesin yang tidak sibuk |
+| PoC-5 | Lulus | Perubahan rute berlaku dalam 0,14–0,26 detik; 0 galat |
+| PoC-6 | Lulus | `pnpm check:apisix` keluar 1 setelah berkas diubah manual |
+| PoC-7 | Lulus | 26.775 request bertoken belum kedaluwarsa diterima, 0 ditolak |
+| PoC-8 | Lulus | 7 dari 7 kasus; plugin `apihub-problem` 3 dari 3 kasus 5xx |
+
+Temuan yang melengkapi ketentuan konfigurasi di atas:
+
+- Header `WWW-Authenticate` penolakan gateway kini bernilai tetap tanpa `error_description` (T-4, sudah diperbaiki).
+- `limit-req` per IP berjalan setelah `openid-connect`, sehingga request bertoken palsu tidak dibatasi, dan `kid` acak memaksa pengambilan JWKS ke Keycloak untuk setiap request (T-2, SDD RT-13). Batas laju sebelum autentikasi perlu diuji sebelum hostname data dibuka ke luar jaringan kampus.
+- Gateway menyimpan kunci per `kid` selama 24 jam (`jwk_expires_in`), sehingga kunci yang dipensiunkan tetap diterima gateway. Untuk kunci bocor, RB-04 ditambah langkah: hapus kunci, lalu restart bergilir APISIX (T-3).
+- Restart gateway di bawah beban perlu pemanasan sebelum node menerima trafik (T-5).
+- Di luar cakupan ADR ini: Data Service dan Management API belum tetap memakai kunci ter-cache saat Keycloak mati (T-1). PoC-7 baru berlaku ujung ke ujung setelah perbaikan itu.
 
 ## Rancangan cadangan (opsi E)
 

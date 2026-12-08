@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Versi** | 0.9.2 (draf; menjadi 1.0 setelah tinjauan teknis Gate 0) |
+| **Versi** | 0.9.3 (draf; menjadi 1.0 setelah tinjauan teknis Gate 0) |
 | **Tanggal** | 8 Desember 2026 |
 | **Status** | Draf untuk tinjauan teknis |
 | **Penyusun** | Tim teknis POLMAN API HUB |
@@ -15,6 +15,7 @@
 
 | Versi | Tanggal | Perubahan |
 | --- | --- | --- |
+| 0.9.3 | 8 Des 2026 | Hasil PoC ADR-001 (`docs/poc/ADR-001-hasil-poc.md`): status ADR-001 di §3, header `WWW-Authenticate` tetap dan urutan `limit-req` setelah autentikasi (§5.4), JWKS *stale-if-error* di Data Service (§5.1), mode kegagalan restart gateway dan kunci bocor (§9.5), risiko RT-13 (§14.2). |
 | 0.9.2 | 8 Des 2026 | Penyesuaian dari implementasi control plane R0: `step_type` `bootstrap` (§6), pemisahan tugas pada *resume* (§8.2), body >64 KB dijawab 400 `INVALID_BODY` (§8.3), pesan invalidasi berisi `client_id` polos (ADR-003), cakupan health dan event outbox tak dikenal (§15.3). |
 | 0.9.1 | 8 Des 2026 | Penyesuaian dari implementasi R0: kode `CLIENT_DISABLED` (§7.3), urutan API-01 mengikuti kunci urut sumber, kursor AES-256-GCM terikat client (ADR-007, §7.3, §15.3), tumpukan ESM + Vitest + oxlint + pnpm 10 (§15.3), prom-client sementara (§15.3). |
 | 0.9 | 8 Des 2026 | SDD pertama yang berdiri sendiri. Menggantikan bagian teknis PRD & SDD v1.0 (§9–§14) dan menerapkan temuan EV-K1–K3, EV-T1–T6, EV-S1–S3, serta EV-R3–R5. Rancangan rinci untuk R0–R1; R2–R3 garis besar. |
@@ -154,7 +155,7 @@ Layanan mikro per domain ditolak: tim lima orang, 25–50 aplikasi, dan 10–50 
 
 | ADR | Keputusan | Status | Tenggat | Uraian |
 | --- | --- | --- | --- | --- |
-| ADR-001 | Apache APISIX mode standalone sebagai gateway tipis | Diusulkan, menunggu PoC | Minggu ke-6 | §3.3, `docs/adr/ADR-001-api-gateway.md` |
+| ADR-001 | Apache APISIX mode standalone sebagai gateway tipis | Diusulkan; PoC lulus 8 Des 2026, menunggu Gate 0 | Minggu ke-6 | §3.3, `docs/adr/ADR-001-api-gateway.md`, `docs/poc/ADR-001-hasil-poc.md` |
 | ADR-002 | Data Service, Management API, Worker, Portal sebagai deployable terpisah | Diusulkan | Minggu ke-6 | §3.3, `docs/adr/ADR-002-pemisahan-deployable.md` |
 | ADR-003 | Distribusi kebijakan dan revocation lewat snapshot Redis + invalidasi | Diusulkan | Minggu ke-6 | §3.3, `docs/adr/ADR-003-revocation.md` |
 | ADR-004 | Agregat usage di PostgreSQL terpartisi; ClickHouse setelah ambang | Diusulkan | Ditinjau tiap gate | §3.4 |
@@ -462,7 +463,7 @@ flowchart TB
 | Bergantung pada | Untuk | Perilaku bila tidak tersedia |
 | --- | --- | --- |
 | Redis | Snapshot kebijakan, kuota, usage | Kebijakan dari L1 ≤30 detik lalu 503 `POLICY_UNAVAILABLE`. Kuota: bila penghitung gagal, request ditolak 503 (konsisten dengan *fail closed*). Usage: dibuang dengan metrik. |
-| JWKS Keycloak | Kunci verifikasi token | Kunci ter-cache tetap dipakai; `kid` tak dikenal memicu pengambilan ulang paling cepat tiap 30 detik; bila tetap gagal, 401 `INVALID_TOKEN` dan metrik naik. |
+| JWKS Keycloak | Kunci verifikasi token | Kunci ter-cache tetap dipakai. Bila pengambilan ulang setelah umur cache 10 menit gagal, set kunci terakhir yang berhasil tetap dipakai sampai pengambilan berikutnya berhasil (*stale-if-error*), dan kegagalan dihitung di `apihub_jwks_refresh_total`. `kid` tak dikenal memicu pengambilan ulang paling cepat tiap 30 detik; bila kuncinya tetap tidak ada, 401 `INVALID_TOKEN`. |
 | Sistem sumber | Data | Timeout 3 detik menjadi 504 `UPSTREAM_TIMEOUT`; circuit terbuka menjadi 503 `UPSTREAM_UNAVAILABLE` dengan `Retry-After: 30`. |
 | Source cache | Data mode replika | 503 `UPSTREAM_UNAVAILABLE`; `data_as_of` tidak pernah dipalsukan. |
 
@@ -535,7 +536,9 @@ Worker dapat berjalan lebih dari satu replika. Outbox diambil dengan `FOR UPDATE
 
 Berkas `infra/apisix/apisix.yaml` dibangkitkan skrip dari katalog (endpoint dan scope) dan diakhiri penanda `#END` yang diwajibkan mode standalone. CI memastikan berkas itu sama dengan hasil pembangkitan ulang; perbedaan berarti *drift* dan memblokir merge. Secret client gateway disuntikkan lewat variabel environment, tidak ditulis di berkas.
 
-Penolakan yang dihasilkan gateway (401, 403, 429) wajib memakai format Problem Details yang sama dengan Data Service, termasuk `code` dan `request_id`. Kemampuan ini menjadi kriteria PoC ADR-001; bila tidak terpenuhi, gateway hanya memeriksa tanda tangan dan audience, dan penolakan lain dilimpahkan ke Data Service.
+Penolakan yang dihasilkan gateway (401, 403, 429) wajib memakai format Problem Details yang sama dengan Data Service, termasuk `code` dan `request_id`. Kemampuan ini menjadi kriteria PoC ADR-001; bila tidak terpenuhi, gateway hanya memeriksa tanda tangan dan audience, dan penolakan lain dilimpahkan ke Data Service. Header `WWW-Authenticate` penolakan gateway bernilai tetap: `Bearer realm="apihub-clients"`, ditambah `error="invalid_token"` bila kredensial Bearer dikirim atau `error="insufficient_scope"` untuk 403. `error_description` dari `openid-connect` tidak diteruskan karena memuat teks pustaka dan `kid` kiriman klien (PoC ADR-001, temuan T-4).
+
+`limit-req` per IP berjalan di fase `access`, setelah `openid-connect` di fase `rewrite`. Request dengan token tidak sah ditolak sebelum dihitung, sehingga batas laju gateway hanya membatasi request bertoken sah. Token dengan `kid` tak dikenal juga memaksa gateway mengambil ulang JWKS untuk setiap request (RT-13).
 
 Data plane dan portal memakai hostname berbeda `[TBD-04]`. APISIX merutekan berdasarkan `host`, cookie sesi portal tidak pernah terkirim ke hostname data, dan kebijakan WAF dapat dibedakan per hostname.
 
@@ -1600,15 +1603,16 @@ Batas waktu menurun dari luar ke dalam agar pemanggil luar tidak menunggu pekerj
 | Redis mati | Data Service melayani dari L1 ≤30 detik, lalu 503 `POLICY_UNAVAILABLE`. Kuota tidak dapat dihitung sehingga 503. Login portal terputus. | `RedisDown`, lonjakan 503 | Restart otomatis; AOF memulihkan isi |
 | Isi Redis hilang (restart tanpa AOF, *flush*) | `policy:meta` hilang sehingga 503 sampai sinkron penuh selesai. Heartbeat **tidak** menulis meta sebelum sinkron penuh, agar client sah tidak terkena 403 `NO_ACTIVE_GRANT`. | `PolicyMetaMissing` | Worker menyinkronkan semua client dari PostgreSQL, baru kemudian menulis meta (RB-01) |
 | PostgreSQL mati | Management API 503; Worker menunda job. Data Service tetap melayani dari snapshot sampai meta basi 15 menit. Karena Keycloak memakai klaster PostgreSQL yang sama, penerbitan token baru dapat gagal; dalam kondisi itu data plane efektif hanya bertahan ±5 menit (umur token), bukan 15 menit (RT-08). | `PostgresDown`, galat token Keycloak | Failover manual ke replika (RB-08, UT-07) |
-| Keycloak mati | Token baru tidak terbit; token yang sudah terbit berlaku sampai kedaluwarsa. JWKS ter-cache di gateway dan Data Service. Login portal gagal. Provisioning diulang kemudian. | `KeycloakDown` | Node kedua melayani; restart; rekonsiliasi setelah pulih |
+| Keycloak mati | Token baru tidak terbit; token yang sudah terbit berlaku sampai kedaluwarsa. JWKS ter-cache di gateway (24 jam, `jwk_expires_in`) dan di Data Service serta Management API (*stale-if-error*, §5.1). Login portal gagal. Provisioning diulang kemudian. | `KeycloakDown` | Node kedua melayani; restart; rekonsiliasi setelah pulih |
 | Worker mati | Jalur cepat tetap memperbarui kebijakan dan heartbeat tetap ditulis Management API. Provisioning, notifikasi, dan ingest usage tertunda; stream menumpuk sampai batas, lalu entri tertua terbuang dan dihitung. | `OutboxStale` (>60 detik), `WorkerDown` | Restart; outbox diproses ulang secara idempoten |
 | Management API mati | Portal tidak dapat mengubah apa pun; data plane tidak terdampak; heartbeat tetap ditulis Worker | `ManagementApiDown` | Restart; replika kedua |
 | Sistem sumber lambat atau mati | 504 `UPSTREAM_TIMEOUT` atau 503 `UPSTREAM_UNAVAILABLE` dengan `Retry-After`; adapter lain tidak terdampak (bulkhead) | `UpstreamCircuitOpen`, latency sumber | Otomatis saat circuit setengah terbuka berhasil |
 | Sumber mengirim data rusak | Record tidak valid dibuang dan dihitung; >10% halaman menghasilkan 502 `UPSTREAM_ERROR` | `UpstreamInvalidRecords` | Koordinasi dengan System Owner (RK-12) |
 | Satu replika Data Service mati | Health check aktif gateway mengeluarkan node; kapasitas tinggal setengah | `DataServiceReplicaDown` | Restart otomatis |
 | Satu node gateway mati | LB institusi mengeluarkan node `[TBD-04]` | Probe eksternal | Restart; node kedua melayani |
+| Node gateway baru di-restart saat beban penuh | Cache discovery dan JWKS kosong; request yang datang bersamaan sebelum cache terisi mengambil JWKS sendiri-sendiri. Latensi melonjak beberapa ratus milidetik sampai detik, sesekali token sah ditolak 401 (PoC ADR-001, temuan T-5). | Lonjakan 401 gateway dan request JWKS ke Keycloak | Restart bergilir: node dikeluarkan dari LB, dipanaskan dengan satu request bertoken sah, lalu dimasukkan kembali |
 | Pesan invalidasi hilang | Snapshot lama dipakai paling lama sampai L1 kedaluwarsa (10 detik, maksimum 30) | Histogram propagasi | Otomatis |
-| Rotasi kunci penanda tangan Keycloak | Kunci lama dan baru diterbitkan bersama di JWKS; `kid` baru memicu pengambilan ulang | `JwksRefreshFailed` | RB-04: tambah kunci, tunggu ≥ umur cache, pensiunkan kunci lama |
+| Rotasi kunci penanda tangan Keycloak | Kunci lama dan baru diterbitkan bersama di JWKS; `kid` baru memicu pengambilan ulang. Gateway tetap menerima kunci yang dipensiunkan sampai 24 jam (`jwk_expires_in`); Data Service menolaknya setelah cache-nya diperbarui (≤10 menit). | `JwksRefreshFailed` | RB-04: tambah kunci, tunggu ≥ umur cache, pensiunkan kunci lama. Kunci bocor: hapus kunci di Keycloak, lalu restart bergilir node gateway (muat ulang konfigurasi tidak mengosongkan cache). |
 | Jam server menyimpang | Toleransi 30 detik pada `exp`/`nbf`; selisih lebih besar membuat token ditolak | `ClockSkew` (>2 detik) | NTP wajib di semua node |
 | Disk observability penuh | Metrik dan log baru hilang; layanan data tidak terdampak | `DiskUsageHigh` (>80%) | Retensi, perluasan disk |
 
@@ -2041,6 +2045,7 @@ Skala probabilitas (P) dan dampak (D) 1–3, sama dengan Register Risiko Rencana
 | RT-07 | Sumber tidak mendukung urutan stabil untuk kursor | 2 | 2 | 4 | Mode replika untuk resource itu | Tech Lead |
 | RT-09 | Latency sumber tinggi sehingga pengalaman konsumen buruk walaupun overhead memenuhi target | 2 | 2 | 4 | Diukur di Integration Discovery; mode replika; batas waktu | Tech Lead |
 | RT-12 | Ekstraksi massal oleh client sah lewat pagination | 2 | 2 | 4 | `page_size` maksimum, kuota harian, alert; kuota record per grant di R2 | Tech Lead |
+| RT-13 | Token palsu dengan `kid` acak memaksa gateway mengambil JWKS dari Keycloak sekali per request, dan `limit-req` per IP tidak membatasinya karena berjalan setelah autentikasi (PoC ADR-001, temuan T-2) | 2 | 2 | 4 | Batas laju per IP sebelum autentikasi (`limit_req` NGINX lewat `nginx_config` atau LB institusi, diuji sebelum R1); alert laju request JWKS ke Keycloak | DevOps |
 | RT-02 | APISIX gagal salah satu kriteria PoC | 1 | 3 | 3 | Opsi cadangan ADR-001 | Tech Lead |
 | RT-08 | Keycloak berbagi PostgreSQL: PostgreSQL mati menghentikan penerbitan token, sehingga data plane hanya bertahan ±5 menit | 1 | 3 | 3 | Failover ke replika (RB-08); evaluasi klaster terpisah untuk Keycloak sesuai BIA (UT-08) | DevOps |
 | RT-11 | Kunci HMAC pseudonim bocor sehingga pseudonim dapat dikaitkan ulang ke identifier alami | 1 | 3 | 3 | Secret jangka panjang dengan akses terbatas; kebocoran berarti versi API baru | Keamanan |

@@ -6,7 +6,7 @@ Setiap keputusan arsitektur yang perlu uraian panjang disimpan sebagai satu berk
 
 | ADR | Judul | Status | Tenggat keputusan |
 | --- | --- | --- | --- |
-| [ADR-001](ADR-001-api-gateway.md) | Apache APISIX mode standalone sebagai gateway tipis | Diusulkan, menunggu PoC | Minggu ke-6 (Gate 0) |
+| [ADR-001](ADR-001-api-gateway.md) | Apache APISIX mode standalone sebagai gateway tipis | Diusulkan; PoC lulus ([hasil](../poc/ADR-001-hasil-poc.md)), menunggu Gate 0 | Minggu ke-6 (Gate 0) |
 | [ADR-002](ADR-002-pemisahan-deployable.md) | Data Service, Management API, Worker, dan Portal sebagai deployable terpisah | Diusulkan | Minggu ke-6 (Gate 0) |
 | [ADR-003](ADR-003-revocation.md) | Distribusi kebijakan dan revocation lewat snapshot Redis dengan invalidasi | Diusulkan | Minggu ke-6 (Gate 0) |
 | ADR-004 sampai ADR-014 | Diuraikan di `docs/SDD.md` §3.3–§3.5 | Lihat SDD | Lihat SDD |
