@@ -17,8 +17,7 @@ import {
   TokenVerifier,
   type TokenFailure,
 } from '../src/auth/token-verifier.js';
-import { createManagementMetrics, type ManagementMetrics } from '../src/metrics.js';
-import { AUDIENCE, counterValue, ISSUER, testConfig } from './support.js';
+import { AUDIENCE, ISSUER, testConfig } from './support.js';
 
 @Authenticated()
 class SampleController {
@@ -67,7 +66,7 @@ class StubVerifier extends TokenVerifier {
   readonly tokens: string[] = [];
 
   constructor() {
-    super({ issuer: ISSUER, audience: AUDIENCE, jwksUrl: 'http://unused.test/certs' }, () =>
+    super({ issuer: ISSUER, audience: AUDIENCE }, () =>
       Promise.reject(new Error('JWKS tidak dipakai verifier uji.')),
     );
   }
@@ -140,18 +139,15 @@ async function rejection(promise: Promise<unknown>): Promise<ApiProblem> {
 describe('AuthGuard', () => {
   let verifier: StubVerifier;
   let identity: StubIdentity;
-  let metrics: ManagementMetrics;
   let guard: AuthGuard;
 
   beforeEach(() => {
     verifier = new StubVerifier();
     identity = new StubIdentity();
-    metrics = createManagementMetrics();
     guard = new AuthGuard(
       new Reflector(),
       verifier,
       identity,
-      metrics,
       testConfig({ RATE_LIMIT_PER_MINUTE: 2 }),
     );
   });
@@ -187,7 +183,7 @@ describe('AuthGuard', () => {
     expect(verifier.tokens).toHaveLength(0);
   });
 
-  it('JWKS tak terjangkau: 503 UPSTREAM_UNAVAILABLE dengan Retry-After dan metrik', async () => {
+  it('JWKS tak terjangkau: 503 UPSTREAM_UNAVAILABLE dengan Retry-After', async () => {
     verifier.outcome = new TokenVerificationError('jwks_unavailable', {
       cause: new errors.JWKSTimeout(),
     });
@@ -196,25 +192,19 @@ describe('AuthGuard', () => {
     );
     expect(problem.code).toBe('UPSTREAM_UNAVAILABLE');
     expect(problem.headers['Retry-After']).toBe('5');
-    expect(await counterValue(metrics, 'apihub_jwks_refresh_total', { outcome: 'failure' })).toBe(
-      1,
-    );
     expect(identity.calls).toHaveLength(0);
   });
 
-  it.each<[TokenFailure, number]>([
-    ['no_matching_key', 1],
-    ['invalid', 0],
-  ])('kegagalan %s: 401 INVALID_TOKEN', async (failure, counted) => {
-    verifier.outcome = new TokenVerificationError(failure);
-    const problem = await rejection(
-      guard.canActivate(invocation(SampleController, 'list', bearer()).context),
-    );
-    expect(problem.code).toBe('INVALID_TOKEN');
-    expect(
-      await counterValue(metrics, 'apihub_jwks_refresh_total', { outcome: 'no_matching_key' }),
-    ).toBe(counted);
-  });
+  it.each<TokenFailure>(['no_matching_key', 'invalid'])(
+    'kegagalan %s: 401 INVALID_TOKEN',
+    async (failure) => {
+      verifier.outcome = new TokenVerificationError(failure);
+      const problem = await rejection(
+        guard.canActivate(invocation(SampleController, 'list', bearer()).context),
+      );
+      expect(problem.code).toBe('INVALID_TOKEN');
+    },
+  );
 
   it('galat tak terduga dari verifier diteruskan apa adanya (menjadi 500)', async () => {
     const unexpected = new TypeError('bug verifier');

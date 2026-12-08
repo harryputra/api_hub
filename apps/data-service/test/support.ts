@@ -1,12 +1,12 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { JwksKeySource } from '@apihub/jwks';
 import type { ClientPolicy, GrantPolicy } from '@apihub/policy';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from 'jose';
 import type { ResilienceSettings } from '../src/adapters/resilient-source.js';
 import { AppModule } from '../src/app.module.js';
-import type { TokenKeySource } from '../src/auth/token-verifier.js';
 import type { DataServiceConfig } from '../src/config.js';
 import type { DataServiceDependencies } from '../src/dependencies.js';
 import type { SecurityEvent, SecurityEventSink } from '../src/guard/record-guard.js';
@@ -107,7 +107,7 @@ export class MemorySecurityEvents implements SecurityEventSink {
 }
 
 export interface TestKeys {
-  readonly source: TokenKeySource;
+  readonly source: JwksKeySource;
   sign(
     claims?: JWTPayload,
     options?: { lifetimeSeconds?: number; issuedAt?: number; omit?: string[] },
@@ -117,7 +117,7 @@ export interface TestKeys {
 export async function createTestKeys(): Promise<TestKeys> {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = { ...(await exportJWK(publicKey)), kid: 'test-key', alg: 'RS256', use: 'sig' };
-  const source: TokenKeySource = {
+  const source: JwksKeySource = {
     getKey: createLocalJWKSet({ keys: [jwk] }),
     isLoaded: () => true,
     refresh: () => Promise.resolve(),
@@ -251,7 +251,7 @@ export interface TestApp {
 
 export async function createTestApp(options: {
   readonly config: DataServiceConfig;
-  readonly keys: TokenKeySource;
+  readonly keys: JwksKeySource;
   readonly store: PolicyStore;
   readonly quota: QuotaCounter;
   readonly events: SecurityEventSink;

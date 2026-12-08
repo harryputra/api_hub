@@ -1,4 +1,5 @@
-import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose';
+import { JwksUnavailableError } from '@apihub/jwks';
+import { errors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose';
 import type { VerifiedClaims } from './principal.js';
 
 /** Hanya algoritma asimetris; `none` dan HMAC selalu ditolak. */
@@ -21,12 +22,12 @@ export const CLOCK_TOLERANCE_SECONDS = 30;
 export interface TokenVerifierOptions {
   readonly issuer: string;
   readonly audience: string;
-  readonly jwksUrl: string;
 }
 
 /**
- * `invalid`: token ditolak (401). `no_matching_key`: `kid` tidak ada di JWKS (401, dihitung untuk
- * memantau rotasi kunci). `jwks_unavailable`: penyedia identitas tidak terjangkau (503).
+ * `invalid`: token ditolak (401). `no_matching_key`: `kid` tidak ada di JWKS (401).
+ * `jwks_unavailable`: belum ada set kunci dan penyedia identitas tidak terjangkau (503); set kunci
+ * yang sudah termuat tetap dipakai saat Keycloak mati (stale-if-error, `@apihub/jwks`).
  */
 export type TokenFailure = 'invalid' | 'no_matching_key' | 'jwks_unavailable';
 
@@ -51,20 +52,10 @@ function stringClaim(payload: JWTPayload, name: string, maxLength: number): stri
  * Keycloak bertipe `ID` ditolak). Token realm `apihub-clients` gagal karena issuer berbeda (NT-06).
  */
 export class TokenVerifier {
-  private readonly keys: JWTVerifyGetKey;
-
   constructor(
     private readonly options: TokenVerifierOptions,
-    keys?: JWTVerifyGetKey,
-  ) {
-    this.keys =
-      keys ??
-      createRemoteJWKSet(new URL(options.jwksUrl), {
-        timeoutDuration: 5_000,
-        cooldownDuration: 30_000,
-        cacheMaxAge: 600_000,
-      });
-  }
+    private readonly keys: JWTVerifyGetKey,
+  ) {}
 
   async verify(token: string): Promise<VerifiedClaims> {
     let payload: JWTPayload;
@@ -77,15 +68,14 @@ export class TokenVerifier {
         requiredClaims: ['exp', 'iat', 'sub'],
       }));
     } catch (error) {
+      if (error instanceof JwksUnavailableError)
+        throw new TokenVerificationError('jwks_unavailable', { cause: error });
       if (error instanceof errors.JWKSNoMatchingKey)
         throw new TokenVerificationError('no_matching_key', { cause: error });
-      if (error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid) {
-        throw new TokenVerificationError('jwks_unavailable', { cause: error });
-      }
       if (error instanceof errors.JOSEError)
         throw new TokenVerificationError('invalid', { cause: error });
-      // Galat di luar jose berasal dari pengambilan JWKS (jaringan), bukan dari token.
-      throw new TokenVerificationError('jwks_unavailable', { cause: error });
+      // Galat lain bukan berasal dari token maupun JWKS (bug): diteruskan agar menjadi 500.
+      throw error;
     }
     const subject = stringClaim(payload, 'sub', 255);
     if (payload['typ'] !== 'Bearer' || !subject) throw new TokenVerificationError('invalid');

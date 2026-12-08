@@ -1,5 +1,6 @@
+import { createJwksKeySource, JWKS_MAX_AGE_MS, type JwksRefreshOutcome } from '@apihub/jwks';
 import { SignJWT, base64url } from 'jose';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TokenVerificationError, TokenVerifier } from '../src/auth/token-verifier.js';
 import {
   AUDIENCE,
@@ -26,10 +27,7 @@ describe('TokenVerifier (SDD §8.1, NT-06)', () => {
 
   beforeAll(async () => {
     keys = await createTestKeys();
-    verifier = new TokenVerifier(
-      { issuer: ISSUER, audience: AUDIENCE, jwksUrl: 'http://unused.test/certs' },
-      keys.getKey,
-    );
+    verifier = new TokenVerifier({ issuer: ISSUER, audience: AUDIENCE }, keys.getKey);
   });
 
   it('menerima token realm portal dan menormalkan surel', async () => {
@@ -105,7 +103,10 @@ describe('TokenVerifier (SDD §8.1, NT-06)', () => {
     });
 
     it('mengambil JWKS sekali lalu memakai cache', async () => {
-      const remote = new TokenVerifier({ issuer: ISSUER, audience: AUDIENCE, jwksUrl: server.url });
+      const remote = new TokenVerifier(
+        { issuer: ISSUER, audience: AUDIENCE },
+        createJwksKeySource(server.url, { timeoutMs: 5_000 }).getKey,
+      );
       for (let index = 0; index < 3; index += 1) {
         await expect(remote.verify(await keys.sign({ sub: `kc-${index}` }))).resolves.toMatchObject(
           {
@@ -116,15 +117,47 @@ describe('TokenVerifier (SDD §8.1, NT-06)', () => {
       expect(server.requestCount()).toBe(1);
     });
 
-    it('penyedia identitas tidak terjangkau menjadi jwks_unavailable', async () => {
-      const unreachable = new TokenVerifier({
-        issuer: ISSUER,
-        audience: AUDIENCE,
-        jwksUrl: 'http://127.0.0.1:9/certs',
+    it('T-1: token sah tetap diterima saat Keycloak mati melewati umur cache JWKS', async () => {
+      const portal = await startJwksServer(keys.jwk);
+      let clock = 0;
+      const outcomes: JwksRefreshOutcome[] = [];
+      const source = createJwksKeySource(portal.url, {
+        timeoutMs: 5_000,
+        now: () => clock,
+        onRefresh: (outcome) => outcomes.push(outcome),
       });
+      const remote = new TokenVerifier({ issuer: ISSUER, audience: AUDIENCE }, source.getKey);
+      await expect(remote.verify(await keys.sign({ sub: 'kc-1' }))).resolves.toMatchObject({
+        subject: 'kc-1',
+      });
+
+      await portal.close();
+      clock += JWKS_MAX_AGE_MS;
+      await expect(remote.verify(await keys.sign({ sub: 'kc-2' }))).resolves.toMatchObject({
+        subject: 'kc-2',
+      });
+      await vi.waitFor(() => expect(outcomes).toEqual(['success', 'failure']), { timeout: 10_000 });
+      await expect(remote.verify(await keys.sign({ sub: 'kc-3' }))).resolves.toMatchObject({
+        subject: 'kc-3',
+      });
+    });
+
+    it('penyedia identitas tidak terjangkau tanpa set kunci menjadi jwks_unavailable', async () => {
+      const unreachable = new TokenVerifier(
+        { issuer: ISSUER, audience: AUDIENCE },
+        createJwksKeySource('http://127.0.0.1:9/certs', { timeoutMs: 5_000 }).getKey,
+      );
       expect(await failureOf(unreachable.verify(await keys.sign({ sub: 'kc-1' })))).toBe(
         'jwks_unavailable',
       );
     });
+  });
+
+  it('galat sumber kunci yang bukan dari token maupun JWKS diteruskan apa adanya', async () => {
+    const bug = new TypeError('bug sumber kunci');
+    const broken = new TokenVerifier({ issuer: ISSUER, audience: AUDIENCE }, () =>
+      Promise.reject(bug),
+    );
+    await expect(broken.verify(await keys.sign({ sub: 'kc-1' }))).rejects.toBe(bug);
   });
 });

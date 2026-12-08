@@ -1,5 +1,6 @@
+import { JwksUnavailableError } from '@apihub/jwks';
 import { parseScopeClaim } from '@apihub/policy';
-import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
 /** Allowlist algoritma (SDD §5.1 modul auth): `none` dan HMAC selalu ditolak. */
 export const ACCEPTED_ALGORITHMS = ['RS256', 'PS256', 'ES256'];
@@ -33,31 +34,6 @@ export type TokenVerification =
   | { readonly ok: true; readonly token: VerifiedToken }
   | { readonly ok: false; readonly reason: TokenRejectReason };
 
-/** Sumber kunci verifikasi. `isLoaded` dipakai health: siap bila set kunci pernah termuat. */
-export interface TokenKeySource {
-  readonly getKey: JWTVerifyGetKey;
-  isLoaded(): boolean;
-  /** Memuat ulang set kunci; galat diteruskan ke pemanggil. */
-  refresh(): Promise<void>;
-}
-
-/**
- * JWKS Keycloak di-cache 10 menit. `kid` tak dikenal memicu pengambilan ulang paling cepat tiap
- * 30 detik; pengambilan dibatasi 2 detik (SDD §5.1 ketergantungan keluar, §9.4).
- */
-export function createRemoteTokenKeys(jwksUrl: string): TokenKeySource {
-  const jwks = createRemoteJWKSet(new URL(jwksUrl), {
-    timeoutDuration: 2_000,
-    cooldownDuration: 30_000,
-    cacheMaxAge: 600_000,
-  });
-  return {
-    getKey: jwks,
-    isLoaded: () => jwks.jwks() !== undefined,
-    refresh: () => jwks.reload(),
-  };
-}
-
 function reasonFor(error: unknown): TokenRejectReason {
   if (error instanceof errors.JWTExpired) return 'expired';
   if (error instanceof errors.JWTClaimValidationFailed) {
@@ -73,10 +49,10 @@ function reasonFor(error: unknown): TokenRejectReason {
   ) {
     return 'unknown_key';
   }
-  if (error instanceof errors.JWKSTimeout || error instanceof errors.JWKSInvalid)
-    return 'keys_unavailable';
+  // Hanya terjadi bila belum ada set kunci sama sekali; set basi tetap dipakai (stale-if-error).
+  if (error instanceof JwksUnavailableError) return 'keys_unavailable';
   if (error instanceof errors.JOSEError) return 'malformed';
-  // Satu-satunya I/O di jwtVerify adalah pengambilan JWKS; galat jaringannya bukan JOSEError.
+  // Galat lain tidak berasal dari token: tetap ditolak (fail closed) dengan alasan yang sama.
   return 'keys_unavailable';
 }
 

@@ -1,0 +1,30 @@
+{
+  "name": "@apihub/jwks",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sumber kunci JWKS Keycloak dengan cache, pembaruan di latar, dan stale-if-error untuk verifikasi token (SDD §5.1).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:cov": "vitest run --coverage"
+  },
+  "dependencies": {
+    "jose": "6.2.19"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "4.1.12",
+    "vite": "8.4.0",
+    "vitest": "4.1.12"
+  }
+}

@@ -1,4 +1,4 @@
-import type { TokenKeySource } from './auth/token-verifier.js';
+import type { JwksKeySource } from '@apihub/jwks';
 import type { SecurityEventSink } from './guard/record-guard.js';
 import type { ReadinessProbe } from './health/readiness.js';
 import type { PolicyStore } from './policy/policy-resolver.js';
@@ -6,7 +6,7 @@ import type { QuotaCounter } from './quota/rate-limiter.js';
 
 /** Semua I/O Data Service selain sistem sumber. Produksi: `createRuntime`; uji: pengganti di memori. */
 export interface DataServiceDependencies {
-  readonly tokenKeys: TokenKeySource;
+  readonly tokenKeys: JwksKeySource;
   readonly policyStore: PolicyStore;
   readonly quotaCounter: QuotaCounter;
   readonly securityEvents: SecurityEventSink;

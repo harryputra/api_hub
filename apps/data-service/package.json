@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@apihub/contracts": "workspace:*",
+    "@apihub/jwks": "workspace:*",
     "@apihub/observability": "workspace:*",
     "@apihub/policy": "workspace:*",
     "@nestjs/common": "12.6.3",

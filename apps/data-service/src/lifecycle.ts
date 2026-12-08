@@ -78,10 +78,8 @@ export class RuntimeLifecycle
     if (keys.isLoaded()) return;
     keys.refresh().then(
       () => this.logger.log('JWKS termuat'),
-      (error: unknown) => {
-        this.logger.warn(
-          `JWKS belum dapat dimuat, dicoba lagi: ${error instanceof Error ? error.message : String(error)}`,
-        );
+      // Galat sudah dicatat sumber kunci (log dan apihub_jwks_refresh_total); cukup dijadwalkan ulang.
+      () => {
         this.jwksTimer = setTimeout(() => this.loadJwks(), JWKS_RETRY_MS);
         this.jwksTimer.unref();
       },

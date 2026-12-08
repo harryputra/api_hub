@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
+import { createLogger } from '@apihub/observability';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
@@ -16,7 +17,8 @@ const { version } = JSON.parse(
   version: string;
 };
 const metrics = createManagementMetrics();
-const runtime = createRuntime(config);
+const runtimeLogger = createLogger({ service: 'management-api', version, level: config.LOG_LEVEL });
+const runtime = createRuntime(config, metrics, runtimeLogger);
 
 const app = await NestFactory.create<NestExpressApplication>(
   AppModule.register({ config, version, metrics, runtime }),

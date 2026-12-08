@@ -3,8 +3,7 @@ import { Inject, Injectable, type CanActivate, type ExecutionContext } from '@ne
 import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import type { ManagementConfig } from '../config.js';
-import type { ManagementMetrics } from '../metrics.js';
-import { CONFIG, METRICS, TOKEN_VERIFIER } from '../tokens.js';
+import { CONFIG, TOKEN_VERIFIER } from '../tokens.js';
 import { AccessPolicy } from './access-policy.decorator.js';
 import { IdentityService } from './identity.service.js';
 import { hasAnyRole, type Principal } from './principal.js';
@@ -48,7 +47,6 @@ export class AuthGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(TOKEN_VERIFIER) private readonly verifier: TokenVerifier,
     @Inject(IdentityService) private readonly identity: IdentityService,
-    @Inject(METRICS) private readonly metrics: ManagementMetrics,
     @Inject(CONFIG) config: ManagementConfig,
   ) {
     this.limiter = new FixedWindowRateLimiter(config.RATE_LIMIT_PER_MINUTE);
@@ -73,16 +71,14 @@ export class AuthGuard implements CanActivate {
       claims = await this.verifier.verify(token);
     } catch (error) {
       if (!(error instanceof TokenVerificationError)) throw error;
+      // Pengambilan JWKS dihitung sumber kunci (apihub_jwks_refresh_total), bukan per request.
       if (error.failure === 'jwks_unavailable') {
-        this.metrics.jwksRefresh.inc({ outcome: 'failure' });
         throw new ApiProblem('UPSTREAM_UNAVAILABLE', {
           detail: 'Penyedia identitas tidak dapat dihubungi; coba lagi.',
           headers: { 'Retry-After': '5' },
           cause: error,
         });
       }
-      if (error.failure === 'no_matching_key')
-        this.metrics.jwksRefresh.inc({ outcome: 'no_matching_key' });
       throw invalidToken(error);
     }
 

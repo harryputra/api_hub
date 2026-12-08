@@ -1,7 +1,7 @@
+import { createJwksKeySource } from '@apihub/jwks';
 import { INVALIDATE_ALL, POLICY_INVALIDATE_CHANNEL } from '@apihub/policy';
 import { Redis, type RedisOptions } from 'ioredis';
 import type { Logger } from '@apihub/observability';
-import { createRemoteTokenKeys } from './auth/token-verifier.js';
 import type { DataServiceConfig } from './config.js';
 import type { DataServiceDependencies } from './dependencies.js';
 import { RedisSecurityEventSink } from './guard/record-guard.js';
@@ -10,6 +10,8 @@ import { RedisPolicyStore } from './policy/redis-policy-store.js';
 import { RedisQuotaCounter } from './quota/rate-limiter.js';
 
 const ERROR_LOG_INTERVAL_MS = 10_000;
+/** Batas waktu satu pengambilan JWKS Data Service (SDD §9.4). */
+const JWKS_TIMEOUT_MS = 2_000;
 
 /** Galat koneksi Redis berulang tiap percobaan sambung ulang; dicatat paling sering tiap 10 detik. */
 function throttledErrorLogger(logger: Logger, connection: string): (error: Error) => void {
@@ -52,7 +54,14 @@ export function createRuntime(
   subscriber.on('error', throttledErrorLogger(logger, 'subscriber'));
 
   return {
-    tokenKeys: createRemoteTokenKeys(config.JWKS_URL),
+    tokenKeys: createJwksKeySource(config.JWKS_URL, {
+      timeoutMs: JWKS_TIMEOUT_MS,
+      onRefresh: (outcome, error) => {
+        metrics.jwksRefresh.inc({ outcome });
+        // Percobaan dibatasi jeda 30 detik (muat awal tiap 10 detik); log tidak perlu dibatasi lagi.
+        if (error) logger.warn({ error: error.message }, 'JWKS gagal diambil');
+      },
+    }),
     policyStore: new RedisPolicyStore(redis),
     quotaCounter: new RedisQuotaCounter(redis),
     securityEvents: new RedisSecurityEventSink(redis, () => metrics.securityEventFailures.inc()),

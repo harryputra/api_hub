@@ -72,6 +72,21 @@ describe('metrik Data Service (SDD §11.1)', () => {
       'apihub_constraint_violation_total{resource="publications",service="data-service"} 2',
     );
   });
+
+  it('apihub_jwks_refresh_total mengekspor success dan failure bernilai 0 sejak start', async () => {
+    const metrics = createDataServiceMetrics();
+    const initial = await metrics.registry.metrics();
+    expect(initial).toContain(
+      'apihub_jwks_refresh_total{outcome="success",service="data-service"} 0',
+    );
+    expect(initial).toContain(
+      'apihub_jwks_refresh_total{outcome="failure",service="data-service"} 0',
+    );
+    metrics.jwksRefresh.inc({ outcome: 'failure' });
+    expect(await metrics.registry.metrics()).toContain(
+      'apihub_jwks_refresh_total{outcome="failure",service="data-service"} 1',
+    );
+  });
 });
 
 describe('policyMetaReading', () => {

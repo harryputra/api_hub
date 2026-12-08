@@ -1,12 +1,15 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  createRemoteTokenKeys,
-  TokenVerifier,
-  type TokenRejectReason,
-} from '../src/auth/token-verifier.js';
+  createJwksKeySource,
+  JWKS_COOLDOWN_MS,
+  JWKS_MAX_AGE_MS,
+  JwksUnavailableError,
+  type JwksRefreshOutcome,
+} from '@apihub/jwks';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { TokenVerifier, type TokenRejectReason } from '../src/auth/token-verifier.js';
 import { AUDIENCE, CLIENT_ID, createTestKeys, ISSUER, SCOPE, type TestKeys } from './support.js';
 
 function base64url(value: object): string {
@@ -125,13 +128,14 @@ describe('TokenVerifier (NT-01)', () => {
       .setExpirationTime('5m')
       .sign(other.privateKey);
     expect(await rejection(`Bearer ${unknownKid}`)).toBe('unknown_key');
-    const offline = new TokenVerifier(
-      () => Promise.reject(new TypeError('fetch failed')),
-      ISSUER,
-      AUDIENCE,
-    );
-    const result = await offline.verify(`Bearer ${await keys.sign()}`);
-    expect(result).toEqual({ ok: false, reason: 'keys_unavailable' });
+    for (const failure of [
+      new JwksUnavailableError(new TypeError('fetch failed')),
+      new Error('bug'),
+    ]) {
+      const offline = new TokenVerifier(() => Promise.reject(failure), ISSUER, AUDIENCE);
+      const result = await offline.verify(`Bearer ${await keys.sign()}`);
+      expect(result).toEqual({ ok: false, reason: 'keys_unavailable' });
+    }
   });
 
   it('menolak azp terlalu panjang', async () => {
@@ -139,13 +143,19 @@ describe('TokenVerifier (NT-01)', () => {
   });
 });
 
-describe('createRemoteTokenKeys (JWKS Keycloak)', () => {
+describe('TokenVerifier dengan JWKS Keycloak jarak jauh (T-1 PoC ADR-001)', () => {
   let server: Server;
   let body = '{}';
+  /** `false` meniru Keycloak mati: koneksi diputus sebelum ada respons. */
+  let available = true;
   let jwksUrl = '';
 
   beforeAll(async () => {
     server = createServer((_req, res) => {
+      if (!available) {
+        res.socket?.destroy();
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(body);
     });
@@ -158,15 +168,21 @@ describe('createRemoteTokenKeys (JWKS Keycloak)', () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it('belum termuat sampai refresh berhasil, lalu memverifikasi token', async () => {
+  it('token sah tetap diterima saat JWKS mati melewati umur cache 10 menit', async () => {
     const { publicKey, privateKey } = await generateKeyPair('ES256');
     body = JSON.stringify({
       keys: [{ ...(await exportJWK(publicKey)), kid: 'es-key', alg: 'ES256', use: 'sig' }],
     });
-    const remote = createRemoteTokenKeys(jwksUrl);
-    expect(remote.isLoaded()).toBe(false);
+    available = true;
+    let clock = 0;
+    const outcomes: JwksRefreshOutcome[] = [];
+    const remote = createJwksKeySource(jwksUrl, {
+      timeoutMs: 2_000,
+      now: () => clock,
+      onRefresh: (outcome) => outcomes.push(outcome),
+    });
     await remote.refresh();
-    expect(remote.isLoaded()).toBe(true);
+    const verifier = new TokenVerifier(remote.getKey, ISSUER, AUDIENCE);
     const jwt = await new SignJWT({
       iss: ISSUER,
       aud: AUDIENCE,
@@ -178,15 +194,22 @@ describe('createRemoteTokenKeys (JWKS Keycloak)', () => {
       .setIssuedAt()
       .setExpirationTime('5m')
       .sign(privateKey);
-    expect(
-      (await new TokenVerifier(remote.getKey, ISSUER, AUDIENCE).verify(`Bearer ${jwt}`)).ok,
-    ).toBe(true);
+
+    available = false;
+    clock += JWKS_MAX_AGE_MS;
+    expect((await verifier.verify(`Bearer ${jwt}`)).ok).toBe(true);
+    await vi.waitFor(() => expect(outcomes).toEqual(['success', 'failure']));
+    clock += JWKS_COOLDOWN_MS;
+    expect((await verifier.verify(`Bearer ${jwt}`)).ok).toBe(true);
+    await vi.waitFor(() => expect(outcomes).toEqual(['success', 'failure', 'failure']));
+    expect(remote.isLoaded()).toBe(true);
   });
 
-  it('JWKS rusak membuat refresh gagal dan token ditolak sebagai kunci tidak tersedia', async () => {
+  it('tanpa set kunci, JWKS rusak membuat token ditolak sebagai kunci tidak tersedia', async () => {
     body = '{"bukan":"jwks"}';
-    const remote = createRemoteTokenKeys(jwksUrl);
-    await expect(remote.refresh()).rejects.toThrow();
+    available = true;
+    const remote = createJwksKeySource(jwksUrl, { timeoutMs: 2_000 });
+    await expect(remote.refresh()).rejects.toBeInstanceOf(JwksUnavailableError);
     const keys = await createTestKeys();
     const result = await new TokenVerifier(remote.getKey, ISSUER, AUDIENCE).verify(
       `Bearer ${await keys.sign()}`,

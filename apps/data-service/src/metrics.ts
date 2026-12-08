@@ -16,6 +16,8 @@ export interface DataServiceMetrics extends HttpMetrics {
   readonly invalidRecords: Counter<'adapter'>;
   readonly constraintViolations: Counter<'resource'>;
   readonly securityEventFailures: Counter;
+  /** Hasil setiap pengambilan JWKS (`success`, `failure`), untuk alert JwksRefreshFailed. */
+  readonly jwksRefresh: Counter<'outcome'>;
   /**
    * Hasil pembacaan `policy:meta` terakhir: `refreshed_at` (epoch ms) dan penulisnya, atau `null`
    * bila kunci tidak ada. Pembacaan yang gagal tidak dilaporkan, sehingga umur terus bertambah.
@@ -43,6 +45,14 @@ export function createDataServiceMetrics(now: () => number = Date.now): DataServ
   const http = createHttpMetrics('data-service');
   const registers = [http.registry];
   let policyMeta: { readonly refreshedAt: number; readonly writer: string } | null = null;
+  const jwksRefresh = new Counter({
+    name: 'apihub_jwks_refresh_total',
+    help: 'Pengambilan JWKS realm apihub-clients menurut hasil (success, failure).',
+    labelNames: ['outcome'] as const,
+    registers,
+  });
+  // Kedua seri ada sejak start agar increase() di alert juga menghitung kegagalan pertama.
+  for (const outcome of ['success', 'failure']) jwksRefresh.inc({ outcome }, 0);
   // Gauge berlabel agar seri hilang saat kunci meta tidak ada: alert PolicyMetaMissing memakai
   // absent(). Gauge tanpa label selalu mengekspor nilai, sehingga tidak bisa dipakai di sini.
   new Gauge({
@@ -109,6 +119,7 @@ export function createDataServiceMetrics(now: () => number = Date.now): DataServ
       help: 'Event keamanan yang gagal dikirim ke stream Redis.',
       registers,
     }),
+    jwksRefresh,
   };
 }
 

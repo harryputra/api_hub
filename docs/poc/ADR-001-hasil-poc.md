@@ -24,7 +24,7 @@ Uji ini juga menemukan enam hal yang tidak tercakup kriteria ADR:
 
 | ID | Temuan | Tingkat | Status |
 | --- | --- | --- | --- |
-| T-1 | Saat Keycloak mati, Data Service dan Management API menolak token sah begitu cache JWKS (10 menit) kedaluwarsa | Tinggi | Terbuka, di luar gateway |
+| T-1 | Saat Keycloak mati, Data Service dan Management API menolak token sah begitu cache JWKS (10 menit) kedaluwarsa | Tinggi | Diperbaiki di kode (`packages/jwks`); PoC-7 dengan Data Service di jalur belum diulang |
 | T-2 | Token dengan `kid` acak memaksa gateway mengambil JWKS dari Keycloak sekali per request; `limit-req` tidak membatasinya | Sedang | Terbuka |
 | T-3 | Kunci yang sudah dipensiunkan tetap diterima gateway sampai 24 jam | Sedang | Terbuka, cukup runbook |
 | T-4 | Header `WWW-Authenticate` meneruskan `error_description` pustaka berisi `kid` kiriman klien | Rendah | Diperbaiki (`e104ba0`) |
@@ -256,6 +256,14 @@ ulang gagal, set kunci terakhir yang berhasil tetap dipakai, dan pengambilan dic
 30 detik kemudian. Kegagalan diekspor sebagai `apihub_jwks_refresh_total{outcome}` (metrik SDD §11.1
 yang memang belum ada di R0). Tambahkan uji integrasi dengan server JWKS yang dimatikan setelah cache
 kedaluwarsa, lalu ulangi PoC-7 dengan Data Service di jalur. Diselesaikan sebelum pilot.
+
+**Status (8 Des 2026).** Diperbaiki di kode. Paket `packages/jwks` dipakai Data Service dan
+Management API menggantikan `createRemoteJWKSet`. Set kunci yang berumur 10 menit diperbarui di
+latar tanpa menahan request. Bila pembaruan gagal, set terakhir yang berhasil tetap dipakai, dan
+percobaan berikutnya paling cepat 30 detik kemudian. Hasil setiap pengambilan diekspor sebagai
+`apihub_jwks_refresh_total{outcome}`, dengan alert `JwksRefreshFailed`. Uji dengan server JWKS
+tiruan yang dimatikan setelah umur cache lewat lulus di `packages/jwks/test` dan
+`apps/*/test/token-verifier.spec.ts`. PoC-7 dengan Data Service di jalur belum diulang.
 
 ### T-2 `kid` tak dikenal memperbesar beban ke Keycloak (Sedang)
 

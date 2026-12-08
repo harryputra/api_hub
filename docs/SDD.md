@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Versi** | 0.9.3 (draf; menjadi 1.0 setelah tinjauan teknis Gate 0) |
+| **Versi** | 0.9.4 (draf; menjadi 1.0 setelah tinjauan teknis Gate 0) |
 | **Tanggal** | 8 Desember 2026 |
 | **Status** | Draf untuk tinjauan teknis |
 | **Penyusun** | Tim teknis POLMAN API HUB |
@@ -15,6 +15,7 @@
 
 | Versi | Tanggal | Perubahan |
 | --- | --- | --- |
+| 0.9.4 | 8 Des 2026 | Perbaikan temuan T-1 PoC ADR-001: paket bersama `packages/jwks` (ADR-010) untuk Data Service dan Management API; set kunci basi diperbarui di latar dan tetap dipakai bila pengambilan gagal, dengan jeda 30 detik juga setelah gagal (§5.1, §7.4, §9.4); label `outcome` `success`/`failure` `apihub_jwks_refresh_total` (§11.1); ambang alert `JwksRefreshFailed` (§11.5); cakupan `packages/jwks` (§12.4). |
 | 0.9.3 | 8 Des 2026 | Hasil PoC ADR-001 (`docs/poc/ADR-001-hasil-poc.md`): status ADR-001 di §3, header `WWW-Authenticate` tetap dan urutan `limit-req` setelah autentikasi (§5.4), JWKS *stale-if-error* di Data Service (§5.1), mode kegagalan restart gateway dan kunci bocor (§9.5), risiko RT-13 (§14.2). |
 | 0.9.2 | 8 Des 2026 | Penyesuaian dari implementasi control plane R0: `step_type` `bootstrap` (§6), pemisahan tugas pada *resume* (§8.2), body >64 KB dijawab 400 `INVALID_BODY` (§8.3), pesan invalidasi berisi `client_id` polos (ADR-003), cakupan health dan event outbox tak dikenal (§15.3). |
 | 0.9.1 | 8 Des 2026 | Penyesuaian dari implementasi R0: kode `CLIENT_DISABLED` (§7.3), urutan API-01 mengikuti kunci urut sumber, kursor AES-256-GCM terikat client (ADR-007, §7.3, §15.3), tumpukan ESM + Vitest + oxlint + pnpm 10 (§15.3), prom-client sementara (§15.3). |
@@ -279,7 +280,7 @@ Operator batas yang didukung: `eq`, `in`, `gte`, `lte`. Atribut batas per resour
 
 **ADR-004 — Agregat usage di PostgreSQL.** Metrik operasional di Prometheus. Data Service mengagregasi usage per 10 detik (per aplikasi, endpoint, kelas status) lalu mengirimnya ke Redis Stream; Worker menyimpannya ke tabel per menit di skema `usage` yang dipartisi per bulan, dengan rollup per jam dan per hari. Log akses per request disimpan di Loki, tidak di PostgreSQL. Dengan cara ini volume tetap di bawah ±300 ribu baris per hari. Ditolak: ClickHouse sejak awal (beban operasi, EV-T6) dan TimescaleDB (ekstensi tambahan; dievaluasi bersama ClickHouse di ambang). Konsekuensi: persentil latency dari histogram ember bersifat aproksimasi. Ambang: event >±5 juta per hari atau kueri dashboard >3 detik.
 
-**ADR-010 — Monorepo pnpm.** `apps/` berisi deployable, `packages/` berisi pustaka bersama. `packages/policy` (skema snapshot, kompilator, evaluator murni) dipakai Management API, Worker, dan Data Service. `packages/db` (Prisma) hanya boleh diimpor Management API dan Worker; aturan ini ditegakkan lint dan dicek di CI. Ditolak: mode monorepo Nest CLI (satu `package.json`, tidak cocok untuk Next.js) dan polyrepo (versi pustaka bersama sulit dijaga). Nx atau Turborepo baru dipertimbangkan bila build CI melebihi 10 menit.
+**ADR-010 — Monorepo pnpm.** `apps/` berisi deployable, `packages/` berisi pustaka bersama. `packages/policy` (skema snapshot, kompilator, evaluator murni) dipakai Management API, Worker, dan Data Service. `packages/jwks` (sumber kunci JWKS dengan cache dan *stale-if-error*, §5.1) dipakai Data Service dan Management API. `packages/db` (Prisma) hanya boleh diimpor Management API dan Worker; aturan ini ditegakkan lint dan dicek di CI. Ditolak: mode monorepo Nest CLI (satu `package.json`, tidak cocok untuk Next.js) dan polyrepo (versi pustaka bersama sulit dijaga). Nx atau Turborepo baru dipertimbangkan bila build CI melebihi 10 menit.
 
 **ADR-012 — Portal Next.js sebagai BFF.** Next.js (App Router) login ke realm `apihub-portal` dengan Authorization Code + PKCE sebagai confidential client. Token disimpan di sisi server; browser hanya memegang cookie sesi `HttpOnly`, `Secure`, `SameSite=Lax`. Management API stateless dan hanya menerima Bearer dari BFF. Guard otorisasi dipasang di level layout, bukan per halaman. Ditolak: SPA React + Vite dengan NestJS sebagai BFF (Management API menjadi stateful dan butuh CSRF) dan SPA yang memegang token di browser.
 
@@ -310,7 +311,7 @@ Versi acuan per 7 Desember 2026. Versi persis dikunci di lockfile saat scaffold.
 | Identity | Keycloak 26.x | OIDC, client credentials, rotasi secret client (berstatus *supported* sejak 26.8) | Authentik, Ory |
 | Gateway | Apache APISIX 3.x (≥3.16) | ADR-001 | Kong |
 | Portal | Next.js 16 (App Router) | ADR-012 | React + Vite |
-| Validasi token | `jose` 6 | JWKS jarak jauh dengan cache | `jsonwebtoken` (tanpa dukungan JWKS bawaan) |
+| Validasi token | `jose` 6 | Verifikasi JWT; set kunci dari `packages/jwks` (`createLocalJWKSet` + cache sendiri) | `jsonwebtoken` (tanpa dukungan JWKS bawaan) |
 | Validasi input | `zod` 4 | Skema dapat dibagi antara portal dan API | `class-validator` |
 | Log dan metrik | `pino` 10 + `nestjs-pino`; `prom-client` 15 | JSON terstruktur dengan redaksi | Winston |
 | Resiliensi | `opossum` 10 (circuit breaker) | Matang, sederhana | Implementasi sendiri |
@@ -447,7 +448,7 @@ flowchart TB
 | Modul | Tanggung jawab | Bergantung pada |
 | --- | --- | --- |
 | request-context | Menerima `X-Request-ID` bila 8–128 karakter `[A-Za-z0-9._-]`, selain itu membuat UUIDv7; meneruskan `traceparent`; mencatat waktu mulai | – |
-| auth | Verifikasi JWT: algoritma dalam allowlist (`RS256`, `PS256`, `ES256`), `iss` persis realm `apihub-clients`, `aud` memuat `api-hub-data`, `exp`/`nbf` dengan toleransi 30 detik, klaim `typ` = `Bearer`, `azp` wajib ada, umur token (`exp - iat`) ≤900 detik | JWKS (di-cache) |
+| auth | Verifikasi JWT: algoritma dalam allowlist (`RS256`, `PS256`, `ES256`), `iss` persis realm `apihub-clients`, `aud` memuat `api-hub-data`, `exp`/`nbf` dengan toleransi 30 detik, klaim `typ` = `Bearer`, `azp` wajib ada, umur token (`exp - iat`) ≤900 detik | JWKS (di-cache, `packages/jwks`) |
 | policy | Resolusi `ClientPolicy` dari L1, lalu Redis; aturan basi dan *fail closed* (ADR-003); daftar tolak darurat disegarkan tiap 5 detik dan saat invalidasi | Redis, `packages/policy` |
 | quota | Jendela tetap per menit dan per hari per client; header `RateLimit-*`; 429 + `Retry-After` | Redis |
 | access | Mencocokkan metadata endpoint (produk, resource, scope wajib) dengan scope token dan grant aktif; mengecek environment dan `valid_until` | `packages/policy` |
@@ -463,7 +464,7 @@ flowchart TB
 | Bergantung pada | Untuk | Perilaku bila tidak tersedia |
 | --- | --- | --- |
 | Redis | Snapshot kebijakan, kuota, usage | Kebijakan dari L1 ≤30 detik lalu 503 `POLICY_UNAVAILABLE`. Kuota: bila penghitung gagal, request ditolak 503 (konsisten dengan *fail closed*). Usage: dibuang dengan metrik. |
-| JWKS Keycloak | Kunci verifikasi token | Kunci ter-cache tetap dipakai. Bila pengambilan ulang setelah umur cache 10 menit gagal, set kunci terakhir yang berhasil tetap dipakai sampai pengambilan berikutnya berhasil (*stale-if-error*), dan kegagalan dihitung di `apihub_jwks_refresh_total`. `kid` tak dikenal memicu pengambilan ulang paling cepat tiap 30 detik; bila kuncinya tetap tidak ada, 401 `INVALID_TOKEN`. |
+| JWKS Keycloak | Kunci verifikasi token | Kunci ter-cache tetap dipakai. Set yang berumur ≥10 menit diperbarui di latar tanpa menahan request; bila pembaruan gagal, set kunci terakhir yang berhasil tetap dipakai sampai pengambilan berikutnya berhasil (*stale-if-error*). Pengambilan yang dipicu request paling cepat 30 detik sekali, termasuk setelah gagal, dan pengambilan bersamaan digabung. Setiap hasil dihitung di `apihub_jwks_refresh_total{outcome}`. `kid` tak dikenal memicu pengambilan ulang; bila kuncinya tetap tidak ada atau pengambilan gagal, 401 `INVALID_TOKEN`. Tanpa set kunci sama sekali (start saat Keycloak mati), token ditolak 401. Perilaku yang sama dipakai Management API (`packages/jwks`), dengan 503 bila belum ada set kunci. |
 | Sistem sumber | Data | Timeout 3 detik menjadi 504 `UPSTREAM_TIMEOUT`; circuit terbuka menjadi 503 `UPSTREAM_UNAVAILABLE` dengan `Retry-After: 30`. |
 | Source cache | Data mode replika | 503 `UPSTREAM_UNAVAILABLE`; `data_as_of` tidak pernah dipalsukan. |
 
@@ -1341,7 +1342,7 @@ Hostname pada `type` mengikuti keputusan DNS `[TBD-04]` dan diatur lewat konfigu
 | Sistem | Pola | Frekuensi | Penanganan kegagalan | Batas percobaan |
 | --- | --- | --- | --- | --- |
 | Keycloak Admin REST (realm `apihub-clients`) | Sinkron dari Worker | Per event dan rekonsiliasi 5 menit | Backoff; grant `provisioning_failed` + alert | 5 kali dalam ±4 menit |
-| JWKS Keycloak | Tarik dan cache | Saat start, saat `kid` tak dikenal, paling lama tiap 10 menit | Kunci ter-cache tetap dipakai | Paling cepat 30 detik sekali |
+| JWKS Keycloak | Tarik dan cache | Saat start, saat `kid` tak dikenal, dan di latar saat set berumur ≥10 menit | Set kunci terakhir tetap dipakai (*stale-if-error*) | Paling cepat 30 detik sekali, juga setelah gagal |
 | Sistem sumber, mode langsung | Sinkron per request | Per request | Timeout, circuit breaker, 503/504 | 1 kali |
 | Sistem sumber, mode replika | Tarik terjadwal | Sesuai data contract, misalnya tiap jam | Data lama tetap dilayani dengan `data_as_of` jujur; alert bila melewati SLA kesegaran | 5 kali, eksponensial |
 | SMTP institusi | Asinkron lewat outbox | Per event | Diulang; notifikasi di portal tetap tampil | 5 kali dalam 1 jam |
@@ -1588,7 +1589,8 @@ Batas waktu menurun dari luar ke dalam agar pemanggil luar tidak menunggu pekerj
 | Anggaran total request di Data Service | 5 detik, tenggat dibawa ke adapter |
 | Data Service ke sistem sumber | 3 detik per panggilan; 1 retry bila sisa anggaran >1 detik |
 | Data Service ke Redis | Perintah 250 ms; koneksi 1 detik |
-| Data Service ke JWKS | 2 detik; paling cepat 30 detik sekali saat `kid` tak dikenal |
+| Data Service ke JWKS | 2 detik; pengambilan dari request paling cepat 30 detik sekali, juga setelah gagal |
+| Management API ke JWKS realm `apihub-portal` | 5 detik; aturan jeda sama dengan Data Service |
 | BFF ke Management API | 10 detik |
 | Management API ke PostgreSQL | `statement_timeout` 5 detik |
 | Management API ke Keycloak (*reveal*, rotasi) | 5 detik |
@@ -1800,7 +1802,7 @@ Layanan NestJS mengekspor metrik Prometheus berawalan `apihub_` di port internal
 | `apihub_provisioning_duration_seconds` | histogram | `outcome` | KPI provisioning |
 | `apihub_reconcile_drift_detected_total` | counter | `kind` | Drift Keycloak dan Redis |
 | `apihub_audit_chain_verify_failures_total` | counter | – | Integritas audit |
-| `apihub_jwks_refresh_total` | counter | `outcome` | Rotasi kunci |
+| `apihub_jwks_refresh_total` | counter | `outcome` (`success`, `failure`; diekspor 0 sejak start) | Rotasi kunci, Keycloak tidak terjangkau |
 
 Label `client_id` hanya dipakai pada metrik penolakan dan kuota; kardinalitasnya sama dengan jumlah client (beberapa ratus). Metrik lain berasal dari APISIX (`apisix_http_status`, `apisix_http_latency`, `apisix_bandwidth`), Keycloak (port manajemen), serta exporter node, PostgreSQL, dan Redis.
 
@@ -1840,7 +1842,7 @@ R0–R1 memakai `X-Request-ID` dari gateway sampai log adapter, dan meneruskan `
 | `ProvisioningFailed` | Ada grant `provisioning_failed` | P2 |
 | `ReconcileDrift` | Drift terdeteksi | P2 |
 | `UpstreamCircuitOpen` | Circuit adapter terbuka >2 menit | P2 |
-| `JwksRefreshFailed` | Pengambilan JWKS gagal berulang | P2 |
+| `JwksRefreshFailed` | Pengambilan JWKS gagal ≥3 kali dalam 10 menit pada satu layanan | P2 |
 | `KeycloakAdminChangeOutsideWorker` | Event admin Keycloak di realm `apihub-clients` oleh selain provisioner atau credential issuer | P2, keamanan |
 | `DeniedBurst` | 401/403 satu client >5× rata-rata 7 hari dalam 15 menit | P3, keamanan |
 | `OverheadLatencyHigh` | p95 overhead melewati target selama 15 menit | P3 |
@@ -1941,7 +1943,7 @@ Matriks FR/NFR → kriteria penerimaan → uji → hasil terakhir dipelihara di 
 ### 12.4 Kriteria lulus
 
 - Seluruh suite NT dan E2E inti lulus untuk setiap merge.
-- Cakupan baris ≥90% dan cabang ≥85% untuk `packages/policy` serta modul `auth`, `policy`, `access`, `query`, dan `guard` Data Service; ≥70% untuk modul lain `[ASUMSI]`.
+- Cakupan baris ≥90% dan cabang ≥85% untuk `packages/policy`, `packages/jwks`, serta modul `auth`, `policy`, `access`, `query`, dan `guard` Data Service; ≥70% untuk modul lain `[ASUMSI]`.
 - Setiap perubahan otorisasi disertai uji negatif baru (Rencana §8.2).
 - Tidak ada temuan *critical*/*high* terbuka dari pemindaian saat rilis.
 

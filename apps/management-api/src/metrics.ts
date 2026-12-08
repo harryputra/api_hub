@@ -9,6 +9,14 @@ export interface ManagementMetrics extends HttpMetrics {
 
 export function createManagementMetrics(): ManagementMetrics {
   const http = createHttpMetrics('management-api');
+  const jwksRefresh = new Counter({
+    name: 'apihub_jwks_refresh_total',
+    help: 'Pengambilan JWKS realm apihub-portal menurut hasil (success, failure).',
+    labelNames: ['outcome'] as const,
+    registers: [http.registry],
+  });
+  // Kedua seri ada sejak start agar increase() di alert juga menghitung kegagalan pertama.
+  for (const outcome of ['success', 'failure']) jwksRefresh.inc({ outcome }, 0);
   return {
     ...http,
     fastPathFailures: new Counter({
@@ -22,11 +30,6 @@ export function createManagementMetrics(): ManagementMetrics {
       labelNames: ['outcome'] as const,
       registers: [http.registry],
     }),
-    jwksRefresh: new Counter({
-      name: 'apihub_jwks_refresh_total',
-      help: 'Kegagalan pengambilan JWKS realm apihub-portal.',
-      labelNames: ['outcome'] as const,
-      registers: [http.registry],
-    }),
+    jwksRefresh,
   };
 }

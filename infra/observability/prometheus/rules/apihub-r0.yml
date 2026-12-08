@@ -3,6 +3,8 @@
 # - apihub_policy_meta_age_seconds hanya diekspor bila kunci apihub:policy:v1:meta ada
 #   (bila kunci hilang, gauge dihapus sehingga PolicyMetaMissing menyala).
 # - apihub_upstream_circuit_state: 0 = closed, 1 = half-open, 2 = open (pengodean Data Service).
+# - apihub_jwks_refresh_total{outcome="success"|"failure"} diekspor bernilai 0 sejak start oleh Data
+#   Service dan Management API, satu sampel per pengambilan JWKS (paling cepat 30 detik sekali).
 groups:
   - name: apihub-r0
     rules:
@@ -68,6 +70,14 @@ groups:
         annotations:
           summary: Circuit adapter {{ $labels.adapter }} terbuka lebih dari 2 menit
           description: Sistem sumber lambat atau mati; Data Service menjawab 503 UPSTREAM_UNAVAILABLE. Runbook RB-07.
+
+      - alert: JwksRefreshFailed
+        expr: sum by (service) (increase(apihub_jwks_refresh_total{outcome="failure"}[10m])) >= 3
+        labels:
+          severity: P2
+        annotations:
+          summary: Pengambilan JWKS oleh {{ $labels.service }} gagal berulang
+          description: Set kunci terakhir tetap dipakai (stale-if-error, SDD §5.1), tetapi token dengan kid baru ditolak sampai JWKS terambil lagi. Periksa Keycloak dan jaringan ke endpoint certs. Runbook RB-04.
 
       - alert: ConstraintViolation
         expr: sum(increase(apihub_constraint_violation_total[5m])) > 0

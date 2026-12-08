@@ -94,10 +94,7 @@ export function testRuntime(
   return {
     prisma,
     redis,
-    tokenVerifier: new TokenVerifier(
-      { issuer: ISSUER, audience: AUDIENCE, jwksUrl: 'http://unused.test/certs' },
-      keys,
-    ),
+    tokenVerifier: new TokenVerifier({ issuer: ISSUER, audience: AUDIENCE }, keys),
     close,
   };
 }

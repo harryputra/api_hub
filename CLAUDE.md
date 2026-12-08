@@ -22,7 +22,8 @@
 - `apps/admin-cli` login Device Authorization Grant · `apps/mock-source` sumber publikasi sintetis
 - `packages/contracts` katalog galat, endpoint, skema zod, OpenAPI (`openapi/*.yaml`)
 - `packages/policy` evaluator akses, constraint, kunci Redis, skrip Lua · `packages/db` Prisma, seed,
-  publisher snapshot, `@apihub/db/testing` · `packages/observability` log pino, metrik, config
+  publisher snapshot, `@apihub/db/testing` · `packages/observability` log pino, metrik, config ·
+  `packages/jwks` sumber kunci JWKS (cache, stale-if-error) untuk Data Service dan Management API
 - `tests/e2e` suite E2E R0 (variabel `E2E_*`) · `infra/` compose, Dockerfile, Keycloak, APISIX,
   Valkey ACL, observabilitas, `runner/runner.mjs` · `.github/workflows/ci.yml`
 - Paket workspace diekspor dari `dist`: setelah mengubah `packages/*/src`, jalankan
