@@ -44,6 +44,7 @@ Prefiks semua perintah pnpm dengan `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack p
 | Typecheck / lint / format | `pnpm typecheck` · `pnpm lint` (dari root, PowerShell) · `pnpm format:check` |
 | Cek infra | `pnpm check:compose` · `pnpm check:apisix` (APISIX dibangkitkan dari katalog: `gen:apisix`) |
 | PoC gateway ADR-001 | `pnpm poc:gateway` (±55 menit) · `--quick` uji asap · `--only 2,3,8` · stack `apihub-poc` 1848x |
+| Uji Keycloak mati (T-1) | `pnpm poc:keycloak-outage` (±16 menit) terhadap stack `ci` yang hidup (`./run.sh ci-up`) |
 | Migrasi DB | `pnpm --filter @apihub/db migrate:deploy` · `seed:essential` · `seed:demo` |
 
 ## Konvensi project
