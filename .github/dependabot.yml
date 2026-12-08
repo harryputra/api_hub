@@ -1,28 +1,49 @@
 # Pembaruan dependensi mingguan. PR npm wajib dicek terhadap daftar blokir paket tim sebelum merge.
+# cooldown 7 hari: versi yang baru terbit belum diusulkan (pertahanan rantai pasok, selaras dengan
+# minimumReleaseAge di pnpm-workspace.yaml). Cooldown tidak berlaku untuk security update.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       minor-patch:
         update-types: [minor, patch]
 
+  # Versi mayor image dasar (Node, Keycloak) dan image infrastruktur dipatok SDD §3.6; naik mayor
+  # butuh migrasi terencana dan ADR (mis. direktori data PostgreSQL 17 tidak terbaca PostgreSQL 19),
+  # jadi Dependabot hanya mengusulkan minor/patch.
   - package-ecosystem: docker
     directories:
       - /infra/docker
       - /infra/keycloak
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker-compose
     directory: /infra/compose
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Image apihub/* dibangun lokal dari infra/docker, tidak ada di registry publik.
+      - dependency-name: apihub/*
+      - dependency-name: '*'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
