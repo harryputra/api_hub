@@ -36,7 +36,7 @@
     "@apihub/policy": "workspace:*",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
-    "ioredis": "6.1.1",
+    "ioredis": "6.1.0",
     "pg": "8.23.1",
     "uuid": "14.0.3"
   },
@@ -44,6 +44,7 @@
     "@types/pg": "8.23.1",
     "@vitest/coverage-v8": "4.1.12",
     "prisma": "7.10.1",
+    "vite": "8.4.0",
     "vitest": "4.1.12"
   }
 }

@@ -21,7 +21,7 @@
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",
-    "jose": "6.3.0",
+    "jose": "6.2.19",
     "nestjs-pino": "5.3.2",
     "pino-http": "11.0.0",
     "reflect-metadata": "0.2.2",
@@ -35,8 +35,9 @@
     "@types/express": "5.0.6",
     "@types/supertest": "7.2.1",
     "@vitest/coverage-v8": "4.1.12",
+    "prettier": "3.10.1",
     "supertest": "7.3.2",
-    "vite": "8.4.1",
+    "vite": "8.4.0",
     "vitest": "4.1.12"
   }
 }
