@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@types/pg": "8.23.1",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "prisma": "7.10.1",
     "vite": "8.4.0",
     "vitest": "4.1.12"
