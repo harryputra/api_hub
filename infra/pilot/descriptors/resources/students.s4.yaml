@@ -1,0 +1,79 @@
+# S4: SQL generik langsung ke tabel siakad.mhs (System Owner tidak membuat view). Semua yang
+# di S3 dikerjakan view harus ditulis di sini: predikat baris terhapus, tanggal 0000-00-00, dan
+# peta id_prodi numerik ke kode unit. Kolom sensitif di tabel yang sama (nik, nama_ibu, alamat,
+# no_hp, email) sengaja tidak dipetakan sehingga tidak pernah dipilih mesin.
+version: 1
+id: students-s4
+resource: students
+description: Mahasiswa langsung dari tabel siakad.mhs
+connection: siakad-table
+strategy: sql_table
+source:
+  relation: mhs
+  where:
+    - { column: is_deleted, op: eq, value: 0 }
+key: [student_id]
+fields:
+  student_id:
+    source: nim
+    type: string
+    classification: INTERNAL
+    personal_data: true
+    pseudonym: { prefix: stu, key: academic }
+  name:
+    source: nama
+    type: string
+    classification: INTERNAL
+    personal_data: true
+  organization_id:
+    source: id_prodi
+    type: enum
+    classification: INTERNAL
+    values:
+      '1': TRIN
+      '2': TMS
+      '3': TPM
+      '4': TPL
+      '5': TOM
+      '6': TME
+      '7': TMI
+      '8': TIN
+      '9': MBI
+      '10': PPM
+      '11': PEM
+      '12': AKT
+  intake_year:
+    source: angkatan
+    type: integer
+    classification: INTERNAL
+  status:
+    source: status_mhs
+    type: enum
+    classification: INTERNAL
+    values:
+      A: active
+      C: on_leave
+      L: graduated
+      D: dropped_out
+      K: withdrawn
+  graduation_date:
+    source: tgl_lulus
+    type: date
+    nullable: true
+    null_values: ['0000-00-00']
+    classification: INTERNAL
+  updated_at:
+    source: updated_at
+    type: datetime
+    classification: INTERNAL
+bounds:
+  organization_id: { field: organization_id, ops: [in] }
+  intake_year: { field: intake_year, ops: [eq, gte, lte] }
+filters:
+  status: { field: status, ops: [eq, in] }
+  intake_year: { field: intake_year, ops: [eq, gte, lte] }
+  updated_since: { field: updated_at, ops: [gte] }
+limits:
+  page_size_default: 20
+  page_size_max: 100
+  statement_timeout_ms: 2000

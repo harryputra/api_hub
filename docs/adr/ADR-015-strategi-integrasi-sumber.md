@@ -84,7 +84,10 @@ S1 tetap ada sebagai jalan keluar. Strategi S2–S5 dibaca dari deskriptor.
 
 Deskriptor diperlakukan sebagai kode: disimpan di repositori, divalidasi skema zod dan aturan
 silang, di-review lewat PR, dan diuji contract test di CI. Kredensial tidak pernah ditulis di
-deskriptor; deskriptor hanya memuat nama variabel environment (ADR-005).
+deskriptor; deskriptor hanya memuat nama variabel environment (ADR-005) berawalan `SOURCE_`.
+Awalan ini mencegah deskriptor mengirim rahasia lain milik Data Service, misalnya kunci
+pseudonim, ke host sumber sebagai sandi. Format dan validasinya ada di paket
+`@apihub/source-descriptor`, diperiksa CI dengan `pnpm check:descriptors`.
 
 Selama pilot dan R1, deskriptor dibundel ke image Data Service dan berubah lewat deploy ulang.
 Distribusi deskriptor lewat snapshot Redis, sehingga berlaku tanpa deploy, hanya dibangun bila

@@ -1,0 +1,62 @@
+# S3: SQL generik ke view integrasi yang dibuat System Owner (paket integrasi siakad-mock).
+# View sudah membuang baris terhapus, mengubah tanggal 0000-00-00 menjadi NULL, dan
+# menggabungkan kode program studi, sehingga deskriptor tinggal memetakan nama.
+version: 1
+id: students-s3
+resource: students
+description: Mahasiswa dari view integrasi siakad
+connection: siakad-view
+strategy: sql_view
+source:
+  relation: v_mahasiswa
+key: [student_id]
+fields:
+  student_id:
+    source: nim
+    type: string
+    classification: INTERNAL
+    personal_data: true
+    pseudonym: { prefix: stu, key: academic }
+  name:
+    source: nama
+    type: string
+    classification: INTERNAL
+    personal_data: true
+  organization_id:
+    source: kode_prodi
+    type: string
+    classification: INTERNAL
+  intake_year:
+    source: angkatan
+    type: integer
+    classification: INTERNAL
+  status:
+    source: status_mhs
+    type: enum
+    classification: INTERNAL
+    values:
+      A: active
+      C: on_leave
+      L: graduated
+      D: dropped_out
+      K: withdrawn
+  graduation_date:
+    source: tgl_lulus
+    type: date
+    nullable: true
+    classification: INTERNAL
+  updated_at:
+    source: updated_at
+    type: datetime
+    classification: INTERNAL
+bounds:
+  organization_id: { field: organization_id, ops: [in] }
+  intake_year: { field: intake_year, ops: [eq, gte, lte] }
+filters:
+  status: { field: status, ops: [eq, in] }
+  intake_year: { field: intake_year, ops: [eq, gte, lte] }
+  updated_since: { field: updated_at, ops: [gte] }
+limits:
+  page_size_default: 20
+  page_size_max: 100
+  statement_timeout_ms: 2000

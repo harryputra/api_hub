@@ -18,6 +18,7 @@
     "gen:apisix": "node scripts/gen-apisix.mjs",
     "check:apisix": "node scripts/gen-apisix.mjs --check",
     "check:compose": "node scripts/check-compose.mjs",
+    "check:descriptors": "node scripts/check-descriptors.mjs",
     "poc:gateway": "node scripts/poc-gateway.mjs",
     "poc:keycloak-outage": "node scripts/poc-keycloak-outage.mjs",
     "test": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test",

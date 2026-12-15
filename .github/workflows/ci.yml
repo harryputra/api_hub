@@ -50,6 +50,10 @@ jobs:
       - name: Kebijakan Compose (restart, port, hardening)
         run: pnpm check:compose
 
+      # ADR-015 K-7: deskriptor sistem sumber yang salah harus gagal di CI, bukan saat runtime.
+      - name: Deskriptor sistem sumber
+        run: pnpm check:descriptors
+
       - name: Lint OpenAPI (Spectral)
         run: |
           shopt -s nullglob

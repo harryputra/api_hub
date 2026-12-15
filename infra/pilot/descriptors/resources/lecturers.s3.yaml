@@ -1,0 +1,67 @@
+# S3 pada sumber rapi (PostgreSQL): view apihub.v_dosen di simpeg-mock. lecturer_id memakai
+# awalan dan kunci yang sama dengan authors.lecturer_id di publications agar dosen dapat
+# dihubungkan lintas resource (ADR-008). NIP dan NIDN polos hanya field RESTRICTED (SDD §5.6).
+version: 1
+id: lecturers-s3
+resource: lecturers
+description: Profil dosen terbatas dari view integrasi simpeg
+connection: simpeg-view
+strategy: sql_view
+source:
+  schema: apihub
+  relation: v_dosen
+key: [lecturer_id]
+fields:
+  lecturer_id:
+    source: nidn
+    type: string
+    classification: INTERNAL
+    personal_data: true
+    pseudonym: { prefix: lec, key: employee }
+  name:
+    source: nama_lengkap
+    type: string
+    classification: INTERNAL
+    personal_data: true
+  organization_id:
+    source: kode_unit
+    type: string
+    classification: INTERNAL
+  academic_rank:
+    source: jabatan_fungsional
+    type: enum
+    classification: INTERNAL
+    values:
+      TP: teaching_staff
+      AA: assistant_lecturer
+      L: lecturer
+      LK: associate_professor
+      GB: professor
+  is_active:
+    source: status_aktif
+    type: boolean
+    classification: INTERNAL
+  nip:
+    source: nip
+    type: string
+    classification: RESTRICTED
+    personal_data: true
+  nidn:
+    source: nidn
+    type: string
+    classification: RESTRICTED
+    personal_data: true
+  updated_at:
+    source: updated_at
+    type: datetime
+    classification: INTERNAL
+bounds:
+  organization_id: { field: organization_id, ops: [in] }
+filters:
+  academic_rank: { field: academic_rank, ops: [eq, in] }
+  is_active: { field: is_active, ops: [eq] }
+  updated_since: { field: updated_at, ops: [gte] }
+limits:
+  page_size_default: 20
+  page_size_max: 100
+  statement_timeout_ms: 2000

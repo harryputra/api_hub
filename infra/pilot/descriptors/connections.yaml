@@ -1,0 +1,55 @@
+# Koneksi sistem sumber pilot ADR-015 (sumber tiruan, data sintetis). Kredensial hanya dirujuk
+# lewat nama env SOURCE_*; nilainya ada di .poc/pilot/sources.env (dibuat pnpm pilot:sources).
+# tls: disable hanya karena sumber tiruan berada di jaringan Docker lokal yang sama.
+version: 1
+connections:
+  - id: siakad-view
+    kind: mysql
+    description: siakad-mock lewat view integrasi apihub_integrasi.v_mahasiswa (S3, S5)
+    host: siakad-mock
+    port: 3306
+    database: apihub_integrasi
+    username_env: SOURCE_SIAKAD_VIEW_USER
+    password_env: SOURCE_SIAKAD_VIEW_PASSWORD
+    tls: disable
+    timezone: Asia/Jakarta
+    pool_max: 5
+    statement_timeout_ms: 3000
+
+  - id: siakad-table
+    kind: mysql
+    description: siakad-mock langsung ke tabel siakad.mhs (S4, tanpa view)
+    host: siakad-mock
+    port: 3306
+    database: siakad
+    username_env: SOURCE_SIAKAD_TABLE_USER
+    password_env: SOURCE_SIAKAD_TABLE_PASSWORD
+    tls: disable
+    timezone: Asia/Jakarta
+    pool_max: 5
+    statement_timeout_ms: 3000
+
+  - id: simpeg-view
+    kind: postgresql
+    description: simpeg-mock lewat view apihub.v_dosen (S3)
+    host: simpeg-mock
+    port: 5432
+    database: simpeg
+    username_env: SOURCE_SIMPEG_VIEW_USER
+    password_env: SOURCE_SIMPEG_VIEW_PASSWORD
+    tls: disable
+    timezone: Asia/Jakarta
+    pool_max: 5
+    statement_timeout_ms: 3000
+
+  - id: vendor-publikasi
+    kind: http
+    description: REST gaya vendor untuk publikasi (S2), dibangun di tahap A2
+    base_url: http://vendor-mock:3000
+    auth:
+      type: api_key
+      in: header
+      name: X-Api-Key
+      value_env: SOURCE_VENDOR_API_KEY
+    timeout_ms: 3000
+    rate_limit_per_second: 5

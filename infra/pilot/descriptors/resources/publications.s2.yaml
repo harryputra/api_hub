@@ -1,0 +1,106 @@
+# S2: HTTP deklaratif ke REST gaya vendor (vendor-mock, tahap A2): pagination nomor halaman,
+# API key di header, nama field berbahasa Indonesia. Resource ini ada di katalog kontrak, jadi
+# check:descriptors juga mencocokkan field, tipe, klasifikasi, dan atribut batasnya.
+version: 1
+id: publications-s2
+resource: publications
+description: Publikasi dari REST vendor
+connection: vendor-publikasi
+strategy: http
+source:
+  path: /api/v2/publikasi
+  items_path: data
+  pagination:
+    type: page
+    page_param: halaman
+    size_param: per_halaman
+    first_page: 1
+    size_max: 100
+  query:
+    organization_ids:
+      in: { param: unit, style: comma }
+    publication_year:
+      eq: { param: tahun }
+      gte: { param: tahun_dari }
+      lte: { param: tahun_sampai }
+    publication_type:
+      eq: { param: jenis }
+      in: { param: jenis, style: comma }
+    updated_at:
+      gte: { param: diubah_sejak }
+key: [publication_id]
+fields:
+  publication_id:
+    source: id_publikasi
+    type: string
+    classification: PUBLIC
+    pseudonym: { prefix: pub, key: publication }
+  title:
+    source: judul
+    type: string
+    classification: PUBLIC
+  publication_type:
+    source: jenis
+    type: enum
+    classification: PUBLIC
+    values:
+      artikel_jurnal: journal_article
+      prosiding: conference_paper
+      buku: book
+      bab_buku: book_chapter
+      paten: patent
+      lainnya: other
+  publication_year:
+    source: tahun
+    type: integer
+    classification: PUBLIC
+  venue_name:
+    source: nama_terbitan
+    type: string
+    nullable: true
+    classification: PUBLIC
+  doi:
+    source: doi
+    type: string
+    nullable: true
+    classification: PUBLIC
+  url:
+    source: tautan
+    type: string
+    nullable: true
+    classification: PUBLIC
+  indexing:
+    source: pengindeks
+    type: string[]
+    classification: PUBLIC
+  authors:
+    source: penulis
+    type: object[]
+    classification: INTERNAL
+    personal_data: true
+    items:
+      display_name: { source: nama, type: string }
+      lecturer_id:
+        source: nidn
+        type: string
+        nullable: true
+        pseudonym: { prefix: lec, key: employee }
+      is_internal: { source: internal, type: boolean }
+  organization_ids:
+    source: unit
+    type: string[]
+    classification: INTERNAL
+  updated_at:
+    source: diubah_pada
+    type: datetime
+    classification: INTERNAL
+bounds:
+  organization_ids: { field: organization_ids, ops: [in] }
+  publication_year: { field: publication_year, ops: [eq, gte, lte] }
+filters:
+  publication_year: { field: publication_year, ops: [eq, gte, lte] }
+  type: { field: publication_type, ops: [eq, in] }
+  updated_since: { field: updated_at, ops: [gte] }
+limits:
+  page_size_default: 20
+  page_size_max: 100
