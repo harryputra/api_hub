@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Sumber tiruan pilot ADR-015 (docs/poc/ADR-015-rencana-pilot.md §4, §9): stack apihub-pilot
-// berisi siakad-mock (MySQL 8.4, skema lama) dan simpeg-mock (PostgreSQL 17, skema rapi).
+// berisi siakad-mock (MySQL 8.4, skema lama), simpeg-mock (PostgreSQL 17, skema rapi), dan
+// vendor-mock (REST gaya vendor dari image mock-source, MOCK_MODE=vendor).
 //
-//   pnpm pilot:sources up         naikkan kedua sumber (tanpa paket integrasi siakad, kondisi S4)
+//   pnpm pilot:sources up         bangun vendor-mock lalu naikkan ketiga sumber (tanpa paket
+//                                 integrasi siakad, kondisi S4)
 //   pnpm pilot:sources integrasi  pasang paket integrasi siakad: view, index, user view (S3, S5)
 //   pnpm pilot:sources status     jumlah baris, keberadaan view, dan uji hak akses user API Hub
 //   pnpm pilot:sources down       bongkar stack beserta volumenya (data dibangkitkan ulang saat up)
@@ -10,7 +12,7 @@
 // Rahasia dibuat acak sekali di .poc/pilot/ (di-gitignore) dan tidak pernah ditulis ke argumen
 // perintah: skrip di dalam container membaca sandi dari environment container itu sendiri.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +23,8 @@ const SOURCES_ENV = join(WORK, 'sources.env');
 const PROJECT = 'apihub-pilot';
 const SIAKAD = `${PROJECT}-siakad-mock`;
 const SIMPEG = `${PROJECT}-simpeg-mock`;
+const VENDOR = `${PROJECT}-vendor-mock`;
+const VENDOR_URL = 'http://127.0.0.1:18588/api/v2/publikasi?per_halaman=1';
 
 const composeEnv = {
   ...process.env,
@@ -109,20 +113,25 @@ const psqlRoot = (sql) => `psql -U postgres -d simpeg -At -c "${sql}"`;
 const psqlAs = (sql) =>
   `PGPASSWORD="$SOURCE_SIMPEG_VIEW_PASSWORD" psql -h 127.0.0.1 -U "$SOURCE_SIMPEG_VIEW_USER" -d simpeg -At -c "${sql}"`;
 
-function up() {
+async function up() {
   prepareEnv();
-  console.log('Menaikkan siakad-mock dan simpeg-mock (inisialisasi pertama ±1–3 menit)...');
+  // Image mock-source dibangun ulang agar mode vendor selalu sesuai kode terkini.
+  console.log('Membangun image mock-source untuk vendor-mock...');
+  compose(['build', 'vendor-mock'], { stdio: 'inherit' });
+  console.log(
+    'Menaikkan siakad-mock, simpeg-mock, dan vendor-mock (inisialisasi pertama ±1–3 menit)...',
+  );
   compose(['up', '-d', '--wait', '--wait-timeout', '600', '--remove-orphans'], {
     stdio: 'inherit',
   });
-  status();
+  await status();
 }
 
-function integrasi() {
+async function integrasi() {
   requireEnv();
   if (!containerRunning(SIAKAD)) fail(`${SIAKAD} tidak berjalan: jalankan pnpm pilot:sources up.`);
   mustRun('docker', ['exec', SIAKAD, 'bash', '/pilot/paket-integrasi.sh'], { stdio: 'inherit' });
-  status();
+  await status();
 }
 
 function down() {
@@ -142,7 +151,38 @@ function probe(label, container, script, expect) {
   return ok;
 }
 
-function status() {
+/** Nilai satu variabel dari sources.env; tidak pernah dicetak. */
+function sourcesEnv(name) {
+  const line = readFileSync(SOURCES_ENV, 'utf8')
+    .split(/\r?\n/)
+    .find((entry) => entry.startsWith(`${name}=`));
+  return line === undefined ? '' : line.slice(name.length + 1);
+}
+
+/** Kunci API sah diterima (200) dan request tanpa kunci ditolak (401). */
+async function vendorStatus() {
+  if (!containerRunning(VENDOR)) {
+    console.log('vendor-mock tidak berjalan');
+    return false;
+  }
+  const call = (headers) =>
+    fetch(VENDOR_URL, { headers, signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
+  const accepted = await call({ 'X-Api-Key': sourcesEnv('SOURCE_VENDOR_API_KEY') });
+  const body = accepted?.ok ? await accepted.json() : undefined;
+  console.log(`vendor-mock 127.0.0.1:18588  publikasi ${body?.total_data ?? '?'} rekaman`);
+  const rejected = await call({});
+  const okAccepted = accepted?.status === 200;
+  const okRejected = rejected?.status === 401;
+  console.log(
+    `${okAccepted ? '✔' : '✖'}   kunci API sah: ${accepted?.status ?? 'tidak terjangkau'}`,
+  );
+  console.log(
+    `${okRejected ? '✔' : '✖'}   tanpa kunci API: ${rejected?.status ?? 'tidak terjangkau'}`,
+  );
+  return okAccepted && okRejected;
+}
+
+async function status() {
   requireEnv();
   let ok = true;
   if (containerRunning(SIAKAD)) {
@@ -238,19 +278,20 @@ function status() {
     console.log('simpeg-mock tidak berjalan');
     ok = false;
   }
+  ok = (await vendorStatus()) && ok;
   if (!ok) fail('Status sumber tiruan tidak sesuai harapan.');
 }
 
 const command = process.argv[2];
 switch (command) {
   case 'up':
-    up();
+    await up();
     break;
   case 'integrasi':
-    integrasi();
+    await integrasi();
     break;
   case 'status':
-    status();
+    await status();
     break;
   case 'down':
     down();

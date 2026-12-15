@@ -1,5 +1,6 @@
 # Overlay pilot ADR-015 (proyek apihub-pilot): sumber tiruan berisi data sintetis untuk menguji
-# strategi integrasi S1–S5 (docs/poc/ADR-015-rencana-pilot.md). Dinaikkan dan dibongkar
+# strategi integrasi S1–S5 (docs/poc/ADR-015-rencana-pilot.md): siakad-mock 18586, simpeg-mock
+# 18587, vendor-mock 18588. Dinaikkan dan dibongkar
 # scripts/pilot-sources.mjs (pnpm pilot:sources); bukan mode operasional. Port host 1858x,
 # semuanya di 127.0.0.1. Rahasia dari .poc/pilot/sources.env (contoh: infra/pilot/pilot.env.example).
 #
@@ -106,6 +107,54 @@ services:
       start_period: 30s
     mem_limit: 512m
     cpus: 1.0
+
+  # S2: REST gaya vendor (mock-source MOCK_MODE=vendor, tahap A2): pagination nomor halaman, kunci
+  # API di header X-Api-Key, batas laju 5 rps, latensi sintetis dengan lonjakan sesekali.
+  vendor-mock:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+      target: mock-source
+    image: apihub/mock-source:${APIHUB_IMAGE_TAG:-local}
+    container_name: apihub-${APIHUB_MODE}-vendor-mock
+    profiles: [pilot]
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    tmpfs:
+      - /tmp:size=64m
+    environment:
+      PORT: '3000'
+      HOST: 0.0.0.0
+      LOG_LEVEL: info
+      MOCK_MODE: vendor
+      VENDOR_API_KEY: ${SOURCE_VENDOR_API_KEY:?SOURCE_VENDOR_API_KEY wajib diisi}
+      VENDOR_RATE_LIMIT_PER_SECOND: '5'
+    networks: [source]
+    ports:
+      - '127.0.0.1:18588:3000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    mem_limit: 256m
+    cpus: 0.5
 
 networks:
   source: {}
