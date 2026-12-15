@@ -15,7 +15,9 @@ import { pagedHandler, sourceRecord, startStubSource, type StubSource } from './
 
 const FAST: ResilienceSettings = {
   ...DEFAULT_RESILIENCE,
-  callTimeoutMs: 300,
+  // Cukup longgar untuk panggilan pertama saat file uji lain mem-boot aplikasi secara paralel,
+  // tetap di bawah sumber lambat buatan (1 detik) pada uji RS-03.
+  callTimeoutMs: 750,
   retryMinRemainingMs: 200,
   retryJitterMs: [10, 20],
   volumeThreshold: 4,
