@@ -37,14 +37,17 @@ describe('generateDataset', () => {
   });
 
   it('setiap publikasi punya unit dan updated_at tidak sebelum tahun terbit', () => {
-    for (const publication of dataset.publications) {
-      expect(publication.units.length).toBeGreaterThan(0);
-      expect(publication.year).toBeGreaterThanOrEqual(2015);
-      expect(publication.year).toBeLessThanOrEqual(2026);
-      expect(Date.parse(publication.updated_at)).toBeGreaterThanOrEqual(
-        Date.UTC(publication.year, 0, 1),
-      );
-      expect(publication.updated_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
-    }
+    // Satu `expect` atas daftar pelanggaran: 25.000 `expect` melewati batas 5 detik saat CPU sibuk.
+    const violations = dataset.publications
+      .filter(
+        (publication) =>
+          publication.units.length === 0 ||
+          publication.year < 2015 ||
+          publication.year > 2026 ||
+          !(Date.parse(publication.updated_at) >= Date.UTC(publication.year, 0, 1)) ||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(publication.updated_at),
+      )
+      .map((publication) => publication.id);
+    expect(violations).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
+import { mockSourceConfigSchema } from '../src/config.js';
 
 describe('Mock Source HTTP', () => {
   let app: INestApplication;
@@ -11,7 +12,7 @@ describe('Mock Source HTTP', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         AppModule.register(
-          { PORT: 0, HOST: '127.0.0.1', LOG_LEVEL: 'silent', MOCK_SEED: 42 },
+          mockSourceConfigSchema.parse({ HOST: '127.0.0.1', LOG_LEVEL: 'silent', MOCK_SEED: 42 }),
           'test',
         ),
       ],
@@ -45,5 +46,9 @@ describe('Mock Source HTTP', () => {
     expect(unknown.body.parameter).toBe('bogus');
     expect(JSON.stringify(unknown.body)).not.toContain('rahasia');
     await request(app.getHttpServer()).get('/publications?units=TRIN&units=TMS').expect(400);
+  });
+
+  it('mode internal tidak mendaftarkan rute vendor', async () => {
+    await request(app.getHttpServer()).get('/api/v2/publikasi').expect(404);
   });
 });

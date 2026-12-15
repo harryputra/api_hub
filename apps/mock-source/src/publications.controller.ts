@@ -7,8 +7,7 @@ import {
   SourceQueryError,
   type SourcePage,
 } from './source-query.js';
-
-export const DATASET = Symbol('DATASET');
+import { DATASET } from './tokens.js';
 
 export interface SourcePageResponse extends SourcePage {
   /** Waktu data dibaca; Data Service meneruskannya sebagai `meta.data_as_of`. */
