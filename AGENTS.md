@@ -24,6 +24,8 @@
 - `packages/policy` evaluator akses, constraint, kunci Redis, skrip Lua · `packages/db` Prisma, seed,
   publisher snapshot, `@apihub/db/testing` · `packages/observability` log pino, metrik, config ·
   `packages/jwks` sumber kunci JWKS (cache, stale-if-error) untuk Data Service dan Management API
+- `packages/source-descriptor` format deskriptor sumber ADR-015 (YAML + zod) · `infra/pilot/` sumber
+  tiruan siakad (MySQL) dan simpeg (PostgreSQL), deskriptor pilot di `infra/pilot/descriptors`
 - `tests/e2e` suite E2E R0 (variabel `E2E_*`) · `infra/` compose, Dockerfile, Keycloak, APISIX,
   Valkey ACL, observabilitas, `runner/runner.mjs` · `.github/workflows/ci.yml`
 - Paket workspace diekspor dari `dist`: setelah mengubah `packages/*/src`, jalankan
@@ -42,9 +44,10 @@ Prefiks semua perintah pnpm dengan `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack p
 | Test satu paket / file | `pnpm --filter @apihub/<paket> test` · `pnpm exec vitest run <file>` (di folder paket) |
 | Test semua (unit) / integrasi | `pnpm test` · `pnpm test:integration` (butuh `TEST_DATABASE_ADMIN_URL`, `TEST_REDIS_URL`) |
 | Typecheck / lint / format | `pnpm typecheck` · `pnpm lint` (dari root, PowerShell) · `pnpm format:check` |
-| Cek infra | `pnpm check:compose` · `pnpm check:apisix` (APISIX dibangkitkan dari katalog: `gen:apisix`) |
+| Cek infra | `pnpm check:compose` · `pnpm check:apisix` (APISIX dibangkitkan dari katalog: `gen:apisix`) · `pnpm check:descriptors` |
 | PoC gateway ADR-001 | `pnpm poc:gateway` (±55 menit) · `--quick` uji asap · `--only 2,3,8` · stack `apihub-poc` 1848x |
 | Uji Keycloak mati (T-1) | `pnpm poc:keycloak-outage` (±16 menit) terhadap stack `ci` yang hidup (`./run.sh ci-up`) |
+| Pilot ADR-015 | `pnpm pilot:sources up` · `integrasi` (view siakad) · `status` · `down` · stack `apihub-pilot` 1858x |
 | Migrasi DB | `pnpm --filter @apihub/db migrate:deploy` · `seed:essential` · `seed:demo` |
 
 ## Konvensi project

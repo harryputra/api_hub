@@ -1,0 +1,115 @@
+# Overlay pilot ADR-015 (proyek apihub-pilot): sumber tiruan berisi data sintetis untuk menguji
+# strategi integrasi S1–S5 (docs/poc/ADR-015-rencana-pilot.md). Dinaikkan dan dibongkar
+# scripts/pilot-sources.mjs (pnpm pilot:sources); bukan mode operasional. Port host 1858x,
+# semuanya di 127.0.0.1. Rahasia dari .poc/pilot/sources.env (contoh: infra/pilot/pilot.env.example).
+#
+# Jaringan `source` memisahkan sistem sumber dari jaringan db/cache/app. Data Service pilot (tahap
+# A2) bergabung ke jaringan ini; Data Service tetap tidak tersambung ke jaringan `db` (ADR-002).
+services:
+  siakad-mock:
+    image: mysql:8.4.13
+    container_name: apihub-${APIHUB_MODE}-siakad-mock
+    profiles: [pilot]
+    restart: unless-stopped
+    user: '999:999'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    tmpfs:
+      - /tmp:size=64m
+      - /var/run/mysqld:size=4m,mode=1777
+    # sql_mode longgar dan latin1 meniru server sistem lama (tanggal 0000-00-00 diterima).
+    # Zona waktu server WIB: kolom DATETIME disimpan sebagai waktu lokal tanpa zona.
+    command:
+      - mysqld
+      - --sql-mode=NO_ENGINE_SUBSTITUTION
+      - --character-set-server=latin1
+      - --collation-server=latin1_swedish_ci
+      - --default-time-zone=+07:00
+      - --performance-schema=ON
+    environment:
+      MYSQL_ROOT_PASSWORD: ${PILOT_SIAKAD_ROOT_PASSWORD:?PILOT_SIAKAD_ROOT_PASSWORD wajib diisi}
+      SOURCE_SIAKAD_TABLE_USER: ${SOURCE_SIAKAD_TABLE_USER:?SOURCE_SIAKAD_TABLE_USER wajib diisi}
+      SOURCE_SIAKAD_TABLE_PASSWORD: ${SOURCE_SIAKAD_TABLE_PASSWORD:?SOURCE_SIAKAD_TABLE_PASSWORD wajib diisi}
+      SOURCE_SIAKAD_VIEW_USER: ${SOURCE_SIAKAD_VIEW_USER:?SOURCE_SIAKAD_VIEW_USER wajib diisi}
+      SOURCE_SIAKAD_VIEW_PASSWORD: ${SOURCE_SIAKAD_VIEW_PASSWORD:?SOURCE_SIAKAD_VIEW_PASSWORD wajib diisi}
+    volumes:
+      - siakaddata:/var/lib/mysql
+      - ../pilot/siakad-mock/initdb:/docker-entrypoint-initdb.d:ro
+      - ../pilot/siakad-mock/paket-integrasi.sh:/pilot/paket-integrasi.sh:ro
+    networks: [source]
+    ports:
+      - '127.0.0.1:18586:3306'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysqladmin ping -h 127.0.0.1 -uroot --silent',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+    mem_limit: 768m
+    cpus: 2.0
+
+  simpeg-mock:
+    image: postgres:17.12-alpine
+    container_name: apihub-${APIHUB_MODE}-simpeg-mock
+    profiles: [pilot]
+    restart: unless-stopped
+    user: '70:70'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    tmpfs:
+      - /tmp:size=64m
+      - /var/run/postgresql:size=4m,mode=1777
+    # pg_stat_statements untuk mengukur beban ke sumber (kriteria K-4).
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: simpeg
+      POSTGRES_PASSWORD: ${PILOT_SIMPEG_POSTGRES_PASSWORD:?PILOT_SIMPEG_POSTGRES_PASSWORD wajib diisi}
+      SOURCE_SIMPEG_VIEW_USER: ${SOURCE_SIMPEG_VIEW_USER:?SOURCE_SIMPEG_VIEW_USER wajib diisi}
+      SOURCE_SIMPEG_VIEW_PASSWORD: ${SOURCE_SIMPEG_VIEW_PASSWORD:?SOURCE_SIMPEG_VIEW_PASSWORD wajib diisi}
+    volumes:
+      - simpegdata:/var/lib/postgresql/data
+      - ../pilot/simpeg-mock/initdb:/docker-entrypoint-initdb.d:ro
+    networks: [source]
+    ports:
+      - '127.0.0.1:18587:5432'
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres', '-d', 'simpeg', '-h', '127.0.0.1']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+    mem_limit: 512m
+    cpus: 1.0
+
+networks:
+  source: {}
+
+volumes:
+  siakaddata: {}
+  simpegdata: {}

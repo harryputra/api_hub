@@ -12,22 +12,23 @@
 //   4. Nama project apihub-<mode>; nama container apihub-<mode>-<service>.
 import { execFileSync } from 'node:child_process';
 
-const MODES = ['dev', 'demo', 'prod', 'ci', 'poc'];
-const PROFILES = ['data', 'keycloak', 'gateway', 'app', 'mock', 'obs', 'poc'];
+const MODES = ['dev', 'demo', 'prod', 'ci', 'poc', 'pilot'];
+const PROFILES = ['data', 'keycloak', 'gateway', 'app', 'mock', 'obs', 'poc', 'pilot'];
 const ONE_SHOT = new Set(['migrate']);
 const GATEWAY = 'apisix';
 const UNPUBLISHED = { demo: ['postgres', 'valkey'], prod: ['postgres', 'valkey'] };
 
 function renderCompose(mode) {
-  const envFile = mode === 'demo' ? '.env.demo.example' : '.env.example';
+  const envFiles = [mode === 'demo' ? '.env.demo.example' : '.env.example'];
+  // Sumber tiruan pilot ADR-015 punya rahasia sendiri (PILOT_*, SOURCE_*).
+  if (mode === 'pilot') envFiles.push('infra/pilot/pilot.env.example');
   const args = [
     'compose',
     '-f',
     'infra/compose/compose.yaml',
     '-f',
     `infra/compose/compose.${mode}.yaml`,
-    '--env-file',
-    envFile,
+    ...envFiles.flatMap((file) => ['--env-file', file]),
     ...PROFILES.flatMap((profile) => ['--profile', profile]),
     'config',
     '--format',

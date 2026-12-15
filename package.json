@@ -21,6 +21,7 @@
     "check:descriptors": "node scripts/check-descriptors.mjs",
     "poc:gateway": "node scripts/poc-gateway.mjs",
     "poc:keycloak-outage": "node scripts/poc-keycloak-outage.mjs",
+    "pilot:sources": "node scripts/pilot-sources.mjs",
     "test": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test",
     "test:cov": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" run test:cov",
     "test:integration": "pnpm -r --workspace-concurrency=1 --filter \"./packages/**\" --filter \"./apps/**\" run test:cov",
