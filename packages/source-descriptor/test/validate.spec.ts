@@ -350,6 +350,15 @@ describe('deskriptor salah tertangkap (K-7)', () => {
       'PSEUDONYM_FILTER',
     ],
     [
+      'atribut batas berbeda nama dari field',
+      () => {
+        const raw = sqlResource();
+        raw.bounds = { unit: { field: 'organization_id', ops: ['in'] } };
+        return [raw];
+      },
+      'BOUND_ATTRIBUTE_MISMATCH',
+    ],
+    [
       'field CONFIDENTIAL',
       () => {
         const raw = sqlResource();

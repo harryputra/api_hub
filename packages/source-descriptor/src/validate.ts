@@ -47,6 +47,7 @@ export const ISSUE_CODES = [
   'CATALOG_FIELD_UNKNOWN',
   'CATALOG_MISMATCH',
   'CATALOG_BOUND_MISSING',
+  'BOUND_ATTRIBUTE_MISMATCH',
 ] as const;
 export type IssueCode = (typeof ISSUE_CODES)[number];
 
@@ -416,6 +417,17 @@ export function validateResource(
   });
 
   checkAccess(issues, resource, 'bounds');
+  for (const [attribute, access] of Object.entries(resource.bounds)) {
+    // Constraint Guard memeriksa ulang record lewat nama atribut grant; atribut yang namanya beda
+    // dari field tidak pernah ada di record sehingga semua record terbuang.
+    if (attribute !== access.field) {
+      issues.error(
+        'BOUND_ATTRIBUTE_MISMATCH',
+        `bounds.${attribute}.field`,
+        `Atribut batas "${attribute}" harus memetakan field bernama sama, bukan "${access.field}".`,
+      );
+    }
+  }
   checkAccess(issues, resource, 'filters');
 
   const { limits } = resource;
