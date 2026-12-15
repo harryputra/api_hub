@@ -619,6 +619,28 @@ describe('registri mesin', () => {
     await registry.close();
   });
 
+  it('base_url pengganti hanya mengubah origin panggilan http', async () => {
+    const urls: URL[] = [];
+    const registry = createEngineRegistry(pilotSet(), {
+      ...options,
+      descriptorIds: ['publications-s2'],
+      fetcherFor: () => (url) => {
+        urls.push(url);
+        return Promise.resolve({ body: { data: [] }, elapsedMs: 0 });
+      },
+      httpBaseUrlFor: () => 'http://127.0.0.1:18588',
+    });
+    await registry.get('publications-s2')?.list({
+      bounds: {},
+      pageSize: 5,
+      deadline: Date.now() + 5_000,
+      requestId: 'req-base-url',
+    });
+    expect(urls[0]?.origin).toBe('http://127.0.0.1:18588');
+    expect(urls[0]?.pathname).toBe('/api/v2/publikasi');
+    await registry.close();
+  });
+
   it('gagal start untuk kekurangan konfigurasi', () => {
     const make =
       (ids: string[], overrides: Partial<typeof options> = {}) =>

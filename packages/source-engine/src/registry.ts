@@ -32,6 +32,8 @@ export interface EngineRegistryOptions {
   readonly onBackgroundError: (connectionId: string, error: Error) => void;
   /** Hanya uji integrasi: alamat pengganti host koneksi SQL (Docker ke host). */
   readonly sqlEndpointFor?: (connection: SqlConnectionDescriptor) => SqlEndpoint | undefined;
+  /** Hanya uji integrasi: `base_url` pengganti koneksi http (Docker ke host). */
+  readonly httpBaseUrlFor?: (connection: HttpConnectionDescriptor) => string | undefined;
 }
 
 export interface EngineRegistry {
@@ -140,11 +142,12 @@ export function createEngineRegistry(
           );
         }
         const limiter = limiters.get(connection.id);
+        const baseUrl = options.httpBaseUrlFor?.(connection);
         engines.set(
           id,
           new HttpResourceEngine({
             descriptor,
-            connection,
+            connection: baseUrl === undefined ? connection : { ...connection, base_url: baseUrl },
             fetchJson: options.fetcherFor(connection),
             ...(limiter ? { limiter } : {}),
             secret: (name) => options.env[name],

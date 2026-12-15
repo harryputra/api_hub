@@ -13,6 +13,7 @@ import type { SecurityEvent, SecurityEventSink } from '../src/guard/record-guard
 import type { ReadinessProbe } from '../src/health/readiness.js';
 import { configureHttp } from '../src/http/configure.js';
 import { createDataServiceMetrics, type DataServiceMetrics } from '../src/metrics.js';
+import type { PilotSources } from '../src/pilot/pilot-sources.js';
 import type { PolicyGlobalState, PolicyStore } from '../src/policy/policy-resolver.js';
 import type { QuotaCounter, QuotaCounts } from '../src/quota/rate-limiter.js';
 
@@ -257,6 +258,7 @@ export async function createTestApp(options: {
   readonly events: SecurityEventSink;
   readonly readiness?: readonly ReadinessProbe[];
   readonly resilience?: ResilienceSettings;
+  readonly pilot?: PilotSources;
 }): Promise<TestApp> {
   const handlers: ((target: string) => void)[] = [];
   const dependencies: DataServiceDependencies = {
@@ -277,6 +279,7 @@ export async function createTestApp(options: {
         metrics,
         dependencies,
         ...(options.resilience ? { resilience: options.resilience } : {}),
+        ...(options.pilot ? { pilot: options.pilot } : {}),
       }),
     ],
   }).compile();

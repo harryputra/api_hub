@@ -5,6 +5,7 @@ import {
   createHttpMetrics,
   type HttpMetrics,
 } from '@apihub/observability';
+import type { EngineObserver } from '@apihub/source-engine';
 import type { PolicyLookupResult } from './policy/policy-resolver.js';
 import type { CircuitState, SourceObserver } from './adapters/resilient-source.js';
 
@@ -133,5 +134,19 @@ export function sourceObserver(metrics: DataServiceMetrics, adapter: string): So
       metrics.upstreamDuration.observe({ adapter, outcome }, elapsedMs / 1000);
     },
     circuit: (state) => metrics.circuitState.set({ adapter }, CIRCUIT_VALUE[state]),
+  };
+}
+
+/**
+ * Pengamat mesin sumber pilot ADR-015. Label `adapter` = `pilot:<deskriptor>`; mesin SQL melaporkan
+ * hasil `success|timeout|unavailable|schema|error|bulkhead_full`, mesin HTTP hanya penolakan batas laju
+ * (panggilan HTTP-nya diamati `sourceObserver` koneksi).
+ */
+export function engineObserver(metrics: DataServiceMetrics, adapter: string): EngineObserver {
+  return {
+    call: (outcome, elapsedMs) => {
+      metrics.upstreamDuration.observe({ adapter, outcome }, elapsedMs / 1000);
+    },
+    invalidRecords: (count) => metrics.invalidRecords.inc({ adapter }, count),
   };
 }

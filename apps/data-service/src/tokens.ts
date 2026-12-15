@@ -8,3 +8,4 @@ export const PUBLICATION_SOURCE = Symbol('PUBLICATION_SOURCE');
 export const READINESS_PROBES = Symbol('READINESS_PROBES');
 export const METRICS = Symbol('METRICS');
 export const RUNTIME_RESOURCES = Symbol('RUNTIME_RESOURCES');
+export const PILOT_SOURCES = Symbol('PILOT_SOURCES');

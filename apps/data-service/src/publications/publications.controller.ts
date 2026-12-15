@@ -2,7 +2,8 @@ import { Controller, Inject, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { DataAccessService } from '../access/access.service.js';
 import { DataEndpoint } from '../access/data-endpoint.js';
-import { PublicationsService, type DataEnvelope } from './publications.service.js';
+import type { DataEnvelope } from '../query/request.js';
+import { PublicationsService } from './publications.service.js';
 
 @Controller()
 export class PublicationsController {

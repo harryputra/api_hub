@@ -60,6 +60,12 @@ importers:
       '@apihub/policy':
         specifier: workspace:*
         version: link:../../packages/policy
+      '@apihub/source-descriptor':
+        specifier: workspace:*
+        version: link:../../packages/source-descriptor
+      '@apihub/source-engine':
+        specifier: workspace:*
+        version: link:../../packages/source-engine
       '@nestjs/common':
         specifier: 12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)

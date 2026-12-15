@@ -24,22 +24,30 @@ export const dataServiceConfigSchema = z
     PUBLICATION_SOURCE_URL: httpUrl,
     PSEUDONYM_KEY_PUBLICATION: secretKey,
     PSEUDONYM_KEY_EMPLOYEE: secretKey,
+    /** Domain Akademik (deskriptor pilot ADR-015 mahasiswa); wajib bila deskriptornya dilayani. */
+    PSEUDONYM_KEY_ACADEMIC: secretKey.optional(),
     CURSOR_HMAC_KEY: secretKey,
     CURSOR_HMAC_KEY_PREVIOUS: secretKey.optional(),
     PROBLEM_TYPE_BASE_URL: httpUrl.default('https://api.polman-bandung.ac.id/problems'),
+    /**
+     * Direktori deskriptor sumber ADR-015. Diisi hanya di lingkungan pilot: mengaktifkan endpoint
+     * percobaan `/api/v1/pilot/<deskriptor>`; kredensial sumber dibaca dari env `SOURCE_*`.
+     */
+    SOURCE_DESCRIPTORS_DIR: z.string().min(1).max(4096).optional(),
   })
   .superRefine((config, context) => {
     // Kunci yang sama untuk dua domain membuat pseudonim antar-domain dapat dikorelasikan (ADR-008).
     const keys = [
       config.PSEUDONYM_KEY_PUBLICATION,
       config.PSEUDONYM_KEY_EMPLOYEE,
+      ...(config.PSEUDONYM_KEY_ACADEMIC === undefined ? [] : [config.PSEUDONYM_KEY_ACADEMIC]),
       config.CURSOR_HMAC_KEY,
     ];
     if (new Set(keys).size !== keys.length) {
       context.addIssue({
         code: 'custom',
         path: ['CURSOR_HMAC_KEY'],
-        message: 'Kunci pseudonim Publication, Employee, dan kursor harus berbeda satu sama lain.',
+        message: 'Kunci pseudonim tiap domain dan kunci kursor harus berbeda satu sama lain.',
       });
     }
   });

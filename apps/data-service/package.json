@@ -18,6 +18,8 @@
     "@apihub/jwks": "workspace:*",
     "@apihub/observability": "workspace:*",
     "@apihub/policy": "workspace:*",
+    "@apihub/source-descriptor": "workspace:*",
+    "@apihub/source-engine": "workspace:*",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/platform-express": "12.6.3",

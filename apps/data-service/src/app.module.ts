@@ -18,6 +18,9 @@ import { RecordGuard } from './guard/record-guard.js';
 import { HealthController } from './health/health.controller.js';
 import { RuntimeLifecycle } from './lifecycle.js';
 import { policyObserver, sourceObserver, type DataServiceMetrics } from './metrics.js';
+import { PilotController } from './pilot/pilot.controller.js';
+import type { PilotSources } from './pilot/pilot-sources.js';
+import { PilotService } from './pilot/pilot.service.js';
 import { PolicyResolver } from './policy/policy-resolver.js';
 import { PublicationsController } from './publications/publications.controller.js';
 import { PublicationsService } from './publications/publications.service.js';
@@ -26,6 +29,7 @@ import { RateLimiter } from './quota/rate-limiter.js';
 import {
   CONFIG,
   METRICS,
+  PILOT_SOURCES,
   PUBLICATION_SOURCE,
   READINESS_PROBES,
   RUNTIME_RESOURCES,
@@ -38,6 +42,8 @@ export interface DataServiceModuleOptions {
   readonly dependencies: DataServiceDependencies;
   /** Hanya untuk uji resiliensi; produksi memakai nilai bawaan SDD §5.6. */
   readonly resilience?: ResilienceSettings;
+  /** Endpoint percobaan pilot ADR-015; hanya bila `SOURCE_DESCRIPTORS_DIR` diisi. */
+  readonly pilot?: PilotSources;
 }
 
 @Module({})
@@ -61,7 +67,11 @@ export class AppModule {
           }),
         }),
       ],
-      controllers: [HealthController, PublicationsController],
+      controllers: [
+        HealthController,
+        PublicationsController,
+        ...(options.pilot ? [PilotController] : []),
+      ],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: METRICS, useValue: metrics },
@@ -106,6 +116,9 @@ export class AppModule {
             (count) => metrics.invalidRecords.inc({ adapter: 'publication' }, count),
           ),
         },
+        ...(options.pilot
+          ? [{ provide: PILOT_SOURCES, useValue: options.pilot }, PilotService]
+          : []),
         DataAccessService,
         PublicationsService,
         EndpointMetadataValidator,

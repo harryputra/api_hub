@@ -75,13 +75,14 @@ export class DataAccessService {
     @Inject(RateLimiter) private readonly limiter: RateLimiter,
   ) {}
 
+  /** `target`: operasi katalog, atau definisi endpoint percobaan pilot ADR-015. */
   async authorize(
     req: Request,
     res: Response,
-    operationId: DataOperationId,
+    target: DataOperationId | DataEndpointDefinition,
   ): Promise<AccessContext> {
     const startedAt = Date.now();
-    const endpoint = DATA_ENDPOINTS[operationId];
+    const endpoint = typeof target === 'string' ? DATA_ENDPOINTS[target] : target;
     setAccessLogFields(res, { route: endpoint.path });
 
     const verification = await this.verifier.verify(req.headers.authorization);

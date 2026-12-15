@@ -13,40 +13,14 @@ import { PublicationAdapter } from '../adapters/publication/publication.adapter.
 import { RecordGuard } from '../guard/record-guard.js';
 import { CursorCodec } from '../query/cursor.js';
 import { effectiveFilter, publicationClientConstraints } from '../query/effective-filter.js';
-
-/** Anggaran total satu request data (SDD §5.6), di bawah timeout rute gateway 8 detik. */
-export const REQUEST_BUDGET_MS = 5_000;
-const TRACEPARENT_PATTERN = /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/;
-
-export interface DataEnvelope {
-  readonly data: readonly Record<string, unknown>[];
-  readonly meta: {
-    readonly page_size: number;
-    readonly next_cursor: string | null;
-    readonly data_as_of: string;
-  };
-  readonly request_id: string;
-}
-
-/**
- * Kueri mentah dari URL asli. Objek tanpa prototipe: kunci seperti `__proto__` menjadi parameter
- * biasa yang lalu ditolak sebagai tak dikenal. Parameter berulang dikumpulkan agar ditolak validasi.
- */
-function rawQuery(req: Request): Record<string, string | string[]> {
-  const raw = Object.create(null) as Record<string, string | string[]>;
-  for (const [key, value] of new URL(req.originalUrl, 'http://data-service.invalid').searchParams) {
-    const existing = raw[key];
-    raw[key] =
-      existing === undefined
-        ? value
-        : [...(Array.isArray(existing) ? existing : [existing]), value];
-  }
-  return raw;
-}
-
-function nowIsoSeconds(): string {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
+import {
+  nowIsoSeconds,
+  rawQuery,
+  REQUEST_BUDGET_MS,
+  requestIdOf,
+  traceparentOf,
+  type DataEnvelope,
+} from '../query/request.js';
 
 @Injectable()
 export class PublicationsService {
@@ -64,7 +38,7 @@ export class PublicationsService {
     const parsed = parseListPublicationsQuery(rawQuery(req));
     if (!parsed.ok) throw new ApiProblem(parsed.code, { detail: parsed.detail });
     const query: ListPublicationsQuery = parsed.value;
-    const requestId = typeof req.id === 'string' ? req.id : '';
+    const requestId = requestIdOf(req);
 
     const projection = resolveProjection(
       catalogFieldNames(context.endpoint.resource),
@@ -98,7 +72,6 @@ export class PublicationsService {
       };
     }
 
-    const traceparent = req.headers['traceparent'];
     const page = await this.adapter.list({
       bounds: filter.bounds,
       ...(query.type ? { type: query.type } : {}),
@@ -106,9 +79,7 @@ export class PublicationsService {
       ...(after ? { after } : {}),
       pageSize: query.pageSize,
       requestId,
-      ...(typeof traceparent === 'string' && TRACEPARENT_PATTERN.test(traceparent)
-        ? { traceparent }
-        : {}),
+      ...traceparentOf(req),
       deadline: context.startedAt + REQUEST_BUDGET_MS,
     });
     setAccessLogFields(res, { upstream_ms: page.upstreamMs });
