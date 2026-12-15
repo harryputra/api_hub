@@ -20,12 +20,14 @@
 - `apps/data-service` data plane API-01 (tanpa PostgreSQL; kebijakan dari snapshot Redis, ADR-003)
 - `apps/management-api` control plane API-26/API-30 · `apps/worker` outbox, sinkron penuh, heartbeat
 - `apps/admin-cli` login Device Authorization Grant · `apps/mock-source` sumber publikasi sintetis
+  (`MOCK_MODE=vendor`: REST gaya vendor untuk pilot S2)
 - `packages/contracts` katalog galat, endpoint, skema zod, OpenAPI (`openapi/*.yaml`)
 - `packages/policy` evaluator akses, constraint, kunci Redis, skrip Lua · `packages/db` Prisma, seed,
   publisher snapshot, `@apihub/db/testing` · `packages/observability` log pino, metrik, config ·
   `packages/jwks` sumber kunci JWKS (cache, stale-if-error) untuk Data Service dan Management API
-- `packages/source-descriptor` format deskriptor sumber ADR-015 (YAML + zod) · `infra/pilot/` sumber
-  tiruan siakad (MySQL) dan simpeg (PostgreSQL), deskriptor pilot di `infra/pilot/descriptors`
+- `packages/source-descriptor` format deskriptor sumber ADR-015 (YAML + zod) · `packages/source-engine`
+  mesin SQL/HTTP deklaratif, satu-satunya pembawa driver `pg`/`mysql2` · `infra/pilot/` sumber tiruan
+  siakad (MySQL), simpeg (PostgreSQL), vendor-mock; deskriptor pilot di `infra/pilot/descriptors`
 - `tests/e2e` suite E2E R0 (variabel `E2E_*`) · `infra/` compose, Dockerfile, Keycloak, APISIX,
   Valkey ACL, observabilitas, `runner/runner.mjs` · `.github/workflows/ci.yml`
 - Paket workspace diekspor dari `dist`: setelah mengubah `packages/*/src`, jalankan

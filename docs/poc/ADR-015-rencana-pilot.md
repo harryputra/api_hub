@@ -53,7 +53,7 @@ Semua data sintetis dan dibangkitkan deterministik. Kode unit memakai
 | --- | --- | --- | --- |
 | `siakad-mock` | MySQL 8.4, `sql_mode` longgar | 50.000 mahasiswa, 12 program studi | Tanpa foreign key; hanya primary key; kode status satu huruf (`A`, `C`, `L`, `D`, `K`) ditambah kode tak terdokumentasi `X`; tanggal `0000-00-00`; tabel latin1; nama dengan apostrof; baris terhapus lunak (`is_deleted`); program studi sebagai `id_prodi` numerik; kolom sensitif (NIK, nama ibu, alamat, nomor HP) di tabel yang sama |
 | `simpeg-mock` | PostgreSQL 17 | ±1.000 pegawai (dosen dan tendik), 12 unit kerja | Pembanding rapi: foreign key, index, `timestamptz`; kolom sensitif (NIK, alamat) di tabel yang sama |
-| `vendor-mock` | REST (dibangun di tahap A2) | Publikasi | Pagination nomor halaman, API key di header, batas laju 5 request per detik, latensi tidak stabil, nama field berbahasa Indonesia |
+| `vendor-mock` | REST, image `mock-source` dengan `MOCK_MODE=vendor` | Publikasi (dataset Mock Source) | Pagination nomor halaman, API key di header `X-Api-Key`, batas laju 5 request per detik (429 + `Retry-After`), latensi 20–400 ms dengan lonjakan 1–2,5 detik pada 5% request, nama field berbahasa Indonesia, offset `+07:00` |
 
 **Paket integrasi.** `siakad-mock` dinaikkan tanpa view, meniru keadaan sebelum System Owner
 bekerja sama, sehingga S4 diukur pada kondisi apa adanya. Paket integrasi
@@ -111,15 +111,65 @@ mengganti asumsi di bagian 2.
 Operasi tulis, asisten AI, ERD, UI portal untuk koneksi dan deskriptor, distribusi deskriptor
 tanpa deploy, serta dialek selain PostgreSQL dan MySQL.
 
-## 9. Cara menjalankan (tahap A1)
+## 9. Cara menjalankan (tahap A1–A2)
 
 ```bash
-corepack pnpm pilot:sources up                  # naikkan siakad-mock dan simpeg-mock (port 1858x)
+corepack pnpm pilot:sources up                  # bangun vendor-mock, naikkan ketiga sumber (1858x)
 corepack pnpm pilot:sources integrasi           # pasang paket integrasi siakad (view + index + user)
-corepack pnpm pilot:sources status              # jumlah baris dan keberadaan view
+corepack pnpm pilot:sources status              # jumlah baris, view, hak akses, kunci API vendor
 corepack pnpm pilot:sources down                # bongkar stack beserta volumenya
 corepack pnpm check:descriptors                 # validasi deskriptor di infra/pilot/descriptors
+
+# Uji integrasi A2 terhadap stack yang hidup (opt-in)
+export PILOT_SOURCES_ENV="$PWD/.poc/pilot/sources.env"
+corepack pnpm --filter @apihub/source-engine exec vitest run test/integration.spec.ts
+corepack pnpm --filter @apihub/data-service exec vitest run test/pilot.integration.spec.ts
 ```
 
-Harness membuat `.poc/pilot/.env.pilot` dengan secret acak (di-gitignore). Stack `apihub-pilot`
-terisolasi dari mode lain; semua port di-bind ke 127.0.0.1.
+Harness membuat `.poc/pilot/.env.pilot` dan `.poc/pilot/sources.env` dengan secret acak
+(di-gitignore). Stack `apihub-pilot` terisolasi dari mode lain; semua port di-bind ke 127.0.0.1:
+`siakad-mock` 18586, `simpeg-mock` 18587, `vendor-mock` 18588.
+
+Data Service melayani endpoint percobaan bila `SOURCE_DESCRIPTORS_DIR` diisi. Kredensial sumber
+dibaca dari env `SOURCE_*` yang dirujuk `connections.yaml`; `PSEUDONYM_KEY_ACADEMIC` wajib karena
+deskriptor mahasiswa memakai domain kunci `academic`. Menjalankan Data Service pilot di dalam
+Compose, beserta scope Keycloak pilot, dikerjakan di tahap A4 bersama harness.
+
+## 10. Hasil tahap A2
+
+**Paket `@apihub/source-engine`.** Mesin S3/S4 (driver `pg` 8.23.1 dan `mysql2` 3.26.1) dan S2
+(HTTP deklaratif) dari deskriptor. Paket ini satu-satunya pembawa driver sumber;
+`scripts/check-boundaries.mjs` menolak `pg` dan `mysql2` di workspace lain selain `@apihub/db`
+(aturan 6 ADR-015 §5). Penerapan aturan keamanan ADR-015 §5:
+
+- Identifier hanya dari deskriptor dan selalu di-quote; semua nilai menjadi parameter bind; tanpa
+  `SELECT *`; urutan keyset menurut kunci; `LIMIT page_size + 1`.
+- Batas waktu di sisi server: `SET statement_timeout` (PostgreSQL) dan petunjuk
+  `MAX_EXECUTION_TIME` (MySQL), diambil dari sisa anggaran request 5 detik.
+- Sesi hanya-baca: `default_transaction_read_only` (PostgreSQL) dan
+  `SET SESSION TRANSACTION READ ONLY` sebelum kueri pertama tiap koneksi MySQL; bila perintah itu
+  gagal, koneksi dibuang.
+- Introspeksi kolom saat pertama dipakai: kolom hilang, tipe tak cocok, atau relasi hilang menjadi
+  502 `UPSTREAM_ERROR`; sumber tak terjangkau 503; batas waktu 504; antrean bulkhead penuh 503.
+- Record yang gagal dekode dibuang dan dihitung (`apihub_source_invalid_records_total`); lebih dari
+  10% record tidak valid dalam satu halaman menjadi 502 (P-3).
+- HTTP: kunci API dari env, denylist header, token bucket per koneksi, ukuran halaman dibatasi.
+
+**Endpoint percobaan.** `GET /api/v1/pilot/<deskriptor>` untuk `publications-s2`, `students-s3`,
+`students-s4`, dan `lecturers-s3`. Produk dan scope ada di `PILOT_ENDPOINTS`
+(`packages/contracts/src/pilot.ts`), di luar katalog sehingga tidak dibangkitkan ke APISIX dan
+tidak di-seed. `publications-s2` memakai produk dan scope API-01 agar satu grant dapat
+membandingkan S1 dan S2. Rantai aksesnya sama dengan API-01: token, scope, kebijakan, kuota, filter
+efektif ADR-013, kursor terenkripsi yang terikat client dan operasi, Constraint Guard, proyeksi
+grant. Metrik hulu memakai label `adapter="pilot:<deskriptor>"` (SQL) dan
+`adapter="pilot:<koneksi>"` (HTTP).
+
+**Temuan selama A2.**
+
+| No. | Temuan | Tindak lanjut |
+| --- | --- | --- |
+| 1 | Event `connection` pool `mysql2/promise` memberi koneksi bergaya *callback*; memanggil `.catch()` padanya membuat kueri pertama menggantung | Kueri sesi dijalankan lewat pool inti dengan *callback*; uji integrasi menjaga |
+| 2 | `SLEEP()` yang dihentikan `MAX_EXECUTION_TIME` mengembalikan 1, bukan galat | Harness K-8 (A4) mengukur waktu berhenti, tidak mengandalkan galat |
+| 3 | Kolom MySQL `TIMESTAMP` dikonversi menurut zona sesi | Diterima hanya bila offset sesi sama dengan zona deskriptor; selain itu 502 saat introspeksi |
+| 4 | Constraint Guard membaca `record[atribut]`, sehingga nama atribut batas yang berbeda dari nama field tidak pernah cocok | Validasi deskriptor baru `BOUND_ATTRIBUTE_MISMATCH` |
+| 5 | S3 (view) dan S4 (tabel) siakad memberi halaman yang identik untuk grant yang sama | Dasar perbandingan adil di A4 |

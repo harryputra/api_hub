@@ -11,40 +11,40 @@
   T-1–T-6, `docs/poc/ADR-001-hasil-poc.md`) → `fix/t1-jwks-stale-if-error` (paket `packages/jwks`,
   uji ulang PoC-7 ujung ke ujung 5/5: `pnpm poc:keycloak-outage`) → `feat/pilot-integrasi-sumber`.
 - Pilot ADR-015 (strategi integrasi sumber) disetujui user 15 Des 2026; portal R1 bergeser 4–6
-  minggu. Tahap A1 selesai di `feat/pilot-integrasi-sumber`:
-  - Dokumen: `docs/adr/ADR-015-strategi-integrasi-sumber.md` (Diusulkan), rencana pilot
-    `docs/poc/ADR-015-rencana-pilot.md` (S1–S5, K-1–K-8, P-1–P-5, tahap A1–A5 dan B), kuesioner
-    `docs/integrasi/kuesioner-integration-discovery.md` (61 butir, Lampiran A Rencana merujuknya),
-    SDD v0.9.5.
-  - Paket `@apihub/source-descriptor`: skema koneksi/resource, pemuat YAML, validasi lintas field;
-    80 uji, cakupan baris 100%. `pnpm check:descriptors` (langkah CI). Deskriptor pilot di
-    `infra/pilot/descriptors` (students S3/S4/S5, lecturers S3, publications S2).
-  - Sumber tiruan `pnpm pilot:sources` (stack `apihub-pilot`): siakad-mock MySQL 8.4.13 port 18586
-    (50.000 mhs, 237 terhapus, 51 status X, latin1, tanggal 0000-00-00), simpeg-mock PostgreSQL 17
-    port 18587 (600 dosen, 400 tendik, view `apihub.v_dosen`). Paket integrasi siakad idempoten.
-    Uji hak akses user API Hub lulus semua (SELECT saja, view user tidak bisa baca tabel).
+  minggu. Rencana `docs/poc/ADR-015-rencana-pilot.md` (S1–S5, K-1–K-8, P-1–P-5, tahap A1–A5 dan B),
+  ADR-015 Diusulkan, kuesioner `docs/integrasi/kuesioner-integration-discovery.md`, SDD v0.9.5.
+  - A1 selesai: paket `@apihub/source-descriptor` (`pnpm check:descriptors` di CI), deskriptor
+    `infra/pilot/descriptors`, sumber tiruan `pnpm pilot:sources` (stack `apihub-pilot`).
+  - A2 selesai (rincian rencana pilot §10): `@apihub/source-engine` (mesin SQL `pg`/`mysql2` +
+    HTTP, satu-satunya pembawa driver), `vendor-mock` 18588 (`mock-source` `MOCK_MODE=vendor`),
+    endpoint Data Service `GET /api/v1/pilot/<deskriptor>` (bila `SOURCE_DESCRIPTORS_DIR`; produk
+    dan scope di `PILOT_ENDPOINTS` contracts), `PSEUDONYM_KEY_ACADEMIC`. Uji hidup opt-in
+    `PILOT_SOURCES_ENV`: source-engine 6/6, data-service `pilot.integration.spec.ts` 4/4.
 - `docs/SDD.md` v0.9.5. ADR-001–003 dan ADR-015 berstatus Diusulkan.
-- Uji lokal 2026-12-15: lint, format (kecuali `.claude/settings.local.json` lokal), `check:compose`
-  (6 mode termasuk pilot), `check:descriptors`, uji paket source-descriptor bersih.
+- Uji lokal 2026-12-15: build:packages, typecheck, lint, format (kecuali `.claude/settings.local.json`),
+  `check:compose`, `check:descriptors`, `pnpm test`.
 
 ## Sedang dikerjakan
 
-- Pilot ADR-015 tahap A2 belum dimulai. Stack `apihub-pilot` masih hidup (paket integrasi terpasang).
+- Tidak ada. Stack `apihub-pilot` hidup (tiga sumber, paket integrasi siakad terpasang).
 
 ## Berikutnya
 
-1. User: merge PR #6, tutup PR Dependabot #3–#5, push tiga branch lokal di atas (PR terpisah,
-   berurutan). Tanpa `gh`: status CI lewat `api.github.com/repos/harryputra/api_hub/actions/runs`.
-2. Pilot A2: mesin SQL (PostgreSQL `pg`, MySQL `mysql2`) dan HTTP deklaratif di Data Service, satu
-   paket mesin sumber yang boleh membawa driver (perbarui `check-boundaries`, aturan 6 ADR-015);
-   `vendor-mock` REST (pagination halaman, API key, 5 rps); kunci `PSEUDONYM_KEY_ACADEMIC`.
-   Cek driver baru dengan `npm-blocklist.md`, audit, dan Context7 sebelum dipasang.
-3. Pilot A3–A5: replika S5 dan pemeriksa drift di Worker, harness `pnpm poc:integration`, laporan
-   `docs/poc/ADR-015-hasil-pilot.md`. Bobot skor boleh diubah Tech Lead sebelum A4.
-4. Gate 0: sahkan ADR-001 (T-1 lulus; syarat: branch T-1 di-merge). T-2 batas laju per IP sebelum
+1. User: merge PR #6, tutup PR Dependabot #3–#5, push branch lokal berurutan (PR terpisah):
+   `feat/poc-gateway` → `fix/t1-jwks-stale-if-error` → `feat/pilot-integrasi-sumber`. Tanpa `gh`:
+   status CI lewat `api.github.com/repos/harryputra/api_hub/actions/runs`.
+2. Pilot A3: job replika S5 (`students-s5`) dan pemeriksa drift (introspeksi kolom vs deskriptor)
+   di Worker. Registri mesin sengaja menolak `replica` ("dilayani Worker").
+3. Pilot A4: harness `pnpm poc:integration` — Data Service pilot di Compose (jaringan `source`,
+   env `SOURCE_*`, `SOURCE_DESCRIPTORS_DIR`, `PSEUDONYM_KEY_ACADEMIC`), scope Keycloak
+   `academic.students.read`/`employee.lecturers.read`, suite K-1, k6 K-3, K-4
+   (`performance_schema`/`pg_stat_statements`), P-1–P-5, K-8 (ukur waktu: `SLEEP()` yang
+   dihentikan mengembalikan 1, bukan galat). Bobot skor boleh diubah Tech Lead sebelum A4.
+4. Pilot A5: laporan `docs/poc/ADR-015-hasil-pilot.md`, perbarui ADR-015.
+5. Gate 0: sahkan ADR-001 (T-1 lulus; syarat: branch T-1 di-merge). T-2 batas laju per IP sebelum
    hostname data dibuka keluar kampus; alert laju JWKS (RT-13). Runbook T-3, T-5, T-6.
-5. Ulang `pnpm poc:gateway --only 4` saat laptop tidak sibuk (LT-02). `codegraph init` (keputusan user).
-6. Utang R0: image management-api/worker ±870 MB (CLI `prisma`); metrik `apihub_authz_denied_total`,
+6. Ulang `pnpm poc:gateway --only 4` saat laptop tidak sibuk (LT-02). `codegraph init` (keputusan user).
+7. Utang R0: image management-api/worker ±870 MB (CLI `prisma`); metrik `apihub_authz_denied_total`,
    `apihub_quota_rejected_total`, `apihub_policy_propagation_seconds` belum diekspor; rate limit
    Management API di memori; `Idempotency-Key`, step-up MFA, provisioning Keycloak, expire-grants,
    reconcile, purge outbox → R1; `prom-client` 15 *deprecated*; `limit-req` butuh `real_ip` (TBD-04);
@@ -93,6 +93,9 @@
 - Uji `poc:*` di laptop: cegah *sleep* lewat PowerShell `SetThreadExecutionState(0x80000001)`.
 - MySQL pilot: `sql_mode` longgar hanya di siakad-mock; init `.sh` baca sandi dari env container
   (hanya huruf/angka/garis bawah). Deskriptor YAML 1.2: kode enum numerik dikutip (`'1': TRIN`).
+- `mysql2/promise`: event `connection` pool memberi koneksi *callback* (pakai `pool.pool.on` +
+  callback); `.catch()` di sana membuat kueri menggantung. Guru Besar sintetis simpeg hanya di unit
+  TPL/TIN/AKT. `pnpm pilot:sources up` membangun ulang image `apihub/mock-source:local`.
 - `AGENTS.md` = salinan `CLAUDE.md` untuk Codex: ubah keduanya bersamaan (keduanya di `.prettierignore`).
 - Validasi Mermaid: `mermaid.parse()` via playwright-core + mermaid dari
   `~/.claude/skills-library/diagram-as-code/scripts/node_modules` (Chromium cache gstack).
