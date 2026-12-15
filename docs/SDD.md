@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| **Versi** | 0.9.4 (draf; menjadi 1.0 setelah tinjauan teknis Gate 0) |
-| **Tanggal** | 8 Desember 2026 |
+| **Versi** | 0.9.5 (draf; menjadi 1.0 setelah tinjauan teknis Gate 0) |
+| **Tanggal** | 15 Desember 2026 |
 | **Status** | Draf untuk tinjauan teknis |
 | **Penyusun** | Tim teknis POLMAN API HUB |
 | **Peninjau teknis** | Tech Lead / Solution Architect; Security Reviewer `[TBD]` |
@@ -15,6 +15,7 @@
 
 | Versi | Tanggal | Perubahan |
 | --- | --- | --- |
+| 0.9.5 | 15 Des 2026 | ADR-015 strategi integrasi sistem sumber (Diusulkan): deskriptor deklaratif per resource dengan strategi S1–S5, diputuskan lewat pilot (`docs/poc/ADR-015-rencana-pilot.md`) sebelum adapter Employee R1 (§3.2, §5.6); kuesioner Integration Discovery (`docs/integrasi/kuesioner-integration-discovery.md`). |
 | 0.9.4 | 8 Des 2026 | Perbaikan temuan T-1 PoC ADR-001: paket bersama `packages/jwks` (ADR-010) untuk Data Service dan Management API; set kunci basi diperbarui di latar dan tetap dipakai bila pengambilan gagal, dengan jeda 30 detik juga setelah gagal (§5.1, §7.4, §9.4); label `outcome` `success`/`failure` `apihub_jwks_refresh_total` (§11.1); ambang alert `JwksRefreshFailed` (§11.5); cakupan `packages/jwks` (§12.4). |
 | 0.9.3 | 8 Des 2026 | Hasil PoC ADR-001 (`docs/poc/ADR-001-hasil-poc.md`): status ADR-001 di §3, header `WWW-Authenticate` tetap dan urutan `limit-req` setelah autentikasi (§5.4), JWKS *stale-if-error* di Data Service (§5.1), mode kegagalan restart gateway dan kunci bocor (§9.5), risiko RT-13 (§14.2). |
 | 0.9.2 | 8 Des 2026 | Penyesuaian dari implementasi control plane R0: `step_type` `bootstrap` (§6), pemisahan tugas pada *resume* (§8.2), body >64 KB dijawab 400 `INVALID_BODY` (§8.3), pesan invalidasi berisi `client_id` polos (ADR-003), cakupan health dan event outbox tak dikenal (§15.3). |
@@ -170,6 +171,7 @@ Layanan mikro per domain ditolak: tim lima orang, 25–50 aplikasi, dan 10–50 
 | ADR-012 | Portal Next.js sebagai BFF | Diputuskan 7 Des 2026 | – | §3.4 |
 | ADR-013 | Penegakan batas baris dan field dua lapis | Diusulkan | Minggu ke-10 | §3.3 |
 | ADR-014 | Port adapter dengan mode langsung dan mode replika | Diusulkan | Minggu ke-10 | §3.4 |
+| ADR-015 | Strategi integrasi sumber: deskriptor deklaratif per resource (HTTP, SQL ke view, SQL ke tabel, replika) dengan adapter tulisan tangan sebagai jalan keluar | Diusulkan; pilot berjalan sejak 15 Des 2026 | Sebelum adapter Employee R1 | §5.6, `docs/adr/ADR-015-strategi-integrasi-sumber.md`, `docs/poc/ADR-015-rencana-pilot.md` |
 
 ### 3.3 Keputusan berkonsekuensi terbesar
 
@@ -589,6 +591,8 @@ Konfigurasi realm untuk dev dan demo dimuat dari berkas impor di `infra/keycloak
 | Publication | R0 | Langsung ke Mock Source | Sumber asli `[TBD-01]`; mode final ditetapkan setelah Integration Discovery |
 | Employee (profil dosen terbatas) | R1 | `[TBD]` | `lecturer_id` pseudonim (ADR-008). NIP/NIDN hanya sebagai field RESTRICTED berentitlement khusus. |
 | Academic | R2 | `[TBD]` | Setelah DPIA |
+
+**Strategi integrasi (ADR-015, Diusulkan).** Adapter R1 ke atas diusulkan dibangun dari deskriptor deklaratif per resource yang dibaca mesin generik di Data Service: HTTP (S2), SQL ke view integrasi (S3), SQL langsung ke tabel (S4), atau replika (S5). Adapter tulisan tangan (S1, seperti Publication R0) tetap tersedia sebagai jalan keluar. Kontrak resource, guard, proyeksi field, kueri berparameter, akses hanya-baca, dan audit tetap di kode; deskriptor hanya memetakan sumber ke kontrak. Strategi bawaan per kondisi sumber ditetapkan dari hasil pilot sebelum adapter Employee dibangun; kolom Mode di tabel di atas diisi dari hasil itu dan dari kuesioner Integration Discovery.
 
 **Mock Source (KOM-11).** Layanan kecil yang menyajikan data sintetis Publication dan Employee dengan generator berbenih tetap (hasil sama di setiap run). Dipakai di dev, demo, dan CI. Tidak pernah dibangun ke image produksi.
 

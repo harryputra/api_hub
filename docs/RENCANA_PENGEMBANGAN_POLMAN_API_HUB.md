@@ -548,20 +548,29 @@ Penghentian akses database langsung dilakukan bertahap: inventaris (F0), pemberi
 
 ## Lampiran A. Template Integration Discovery (per sistem sumber)
 
-| Butir | Isi |
-|---|---|
-| Nama sistem dan versi | |
-| Domain dan resource yang dimiliki | |
-| System Owner dan kontak teknis | |
-| Jenis interface tersedia | REST/SOAP API, view baca, ekspor file, event, tidak ada |
-| Autentikasi ke sistem | |
-| Lokasi jaringan dan zona | |
-| Volume data dan laju perubahan | |
-| Kesegaran data yang dibutuhkan konsumen | real-time, per jam, harian |
-| Batas beban yang diizinkan System Owner | request per detik, jam sibuk yang dihindari |
-| Data pribadi dan klasifikasi | |
-| Aplikasi yang saat ini terhubung langsung | |
-| Rencana perubahan sistem 12 bulan ke depan | |
+Sejak 15 Desember 2026 template ini diperluas menjadi kuesioner lengkap di
+[`docs/integrasi/kuesioner-integration-discovery.md`](integrasi/kuesioner-integration-discovery.md)
+(bagian A–I, ±60 butir, termasuk pemetaan jawaban ke strategi integrasi ADR-015). Tabel di bawah
+adalah ringkasannya; isi kuesioner lengkap untuk setiap sistem sumber.
+
+| Butir | Isi | Kuesioner |
+|---|---|---|
+| Nama sistem dan versi | | A1 |
+| Pengembang dan pemelihara | Unit TI, vendor, atau sistem nasional | A5–A7 |
+| Domain dan resource yang dimiliki | | B1, B2, B5 |
+| System Owner dan kontak teknis | | A3, A4 |
+| Jenis interface tersedia | REST/SOAP API, view baca, ekspor file, event, tidak ada | C1–C15 |
+| DBMS, versi, *read replica*, charset, zona waktu | | C7–C10 |
+| Autentikasi ke sistem | | C2, F4 |
+| Lokasi jaringan dan zona | | A8, F1–F3 |
+| Volume data dan laju perubahan | | B3, B4 |
+| Kesegaran data yang dibutuhkan konsumen | real-time, per jam, harian | B11 |
+| Kesediaan membuat view integrasi dan user hanya-SELECT | | D1–D4 |
+| Batas beban yang diizinkan System Owner | request per detik, jam sibuk yang dihindari | D5–D7 |
+| Data pribadi dan klasifikasi | | B6, B7, F7 |
+| Aplikasi yang saat ini terhubung langsung | | G1–G5 |
+| Rencana perubahan sistem 12 bulan ke depan | | E1–E5 |
+| Strategi integrasi terpilih per resource | S1–S5 (ADR-015) | H |
 
 ## Lampiran B. Template Data Contract (per resource)
 

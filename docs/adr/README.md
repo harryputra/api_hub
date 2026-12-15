@@ -10,6 +10,7 @@ Setiap keputusan arsitektur yang perlu uraian panjang disimpan sebagai satu berk
 | [ADR-002](ADR-002-pemisahan-deployable.md) | Data Service, Management API, Worker, dan Portal sebagai deployable terpisah | Diusulkan | Minggu ke-6 (Gate 0) |
 | [ADR-003](ADR-003-revocation.md) | Distribusi kebijakan dan revocation lewat snapshot Redis dengan invalidasi | Diusulkan | Minggu ke-6 (Gate 0) |
 | ADR-004 sampai ADR-014 | Diuraikan di `docs/SDD.md` §3.3–§3.5 | Lihat SDD | Lihat SDD |
+| [ADR-015](ADR-015-strategi-integrasi-sumber.md) | Strategi integrasi sumber: deskriptor deklaratif per resource, adapter tulisan tangan sebagai jalan keluar | Diusulkan; pilot berjalan ([rencana](../poc/ADR-015-rencana-pilot.md)) | Sebelum adapter Employee R1 |
 
 ## Status
 
